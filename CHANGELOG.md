@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.2](https://github.com/psychodracon/window-mover/releases/tag/v1.0.2) - 2026-12-13
+
+[v1.0.1...v1.0.2](https://github.com/psychodracon/window-mover/compare/v1.0.1...v1.0.2)
+
+### Dependencies
+
+- Update dependency dotnet-sdk to v10.0.405 ([7e9dfaa](https://github.com/psychodracon/window-mover/commit/7e9dfaad0399ed9b03c36ff90b12298b24f0d7e4))
+
 ## [1.0.1](https://github.com/psychodracon/window-mover/releases/tag/v1.0.1) - 2026-11-22
 
 [v1.0.0...v1.0.1](https://github.com/psychodracon/window-mover/compare/v1.0.0...v1.0.1)
