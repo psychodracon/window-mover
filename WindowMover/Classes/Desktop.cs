@@ -18,6 +18,10 @@ public sealed class Desktop
     private const int SM_CXFULLSCREEN = 16;
     private const int SM_CYFULLSCREEN = 17;
 
+    // The frame styles SetBorderless removes; a window with none of them counts as borderless.
+    private const long BorderStyles = (long)(WindowStyle.WS_CAPTION | WindowStyle.WS_THICKFRAME | WindowStyle.WS_MINIMIZE | WindowStyle.WS_MAXIMIZE | WindowStyle.WS_SYSMENU);
+    private const long BorderExtendedStyles = (long)(WindowExtStyle.WS_EX_DLGMODALFRAME | WindowExtStyle.WS_EX_CLIENTEDGE | WindowExtStyle.WS_EX_STATICEDGE);
+
     /// <summary>Every visible top-level window, except the desktop itself.</summary>
     public IReadOnlyList<Window> Snapshot()
     {
@@ -77,12 +81,6 @@ public sealed class Desktop
         WinApiWrapper.MoveWindow(window.Handle, bounds.X, bounds.Y, bounds.Width, bounds.Height, true);
     }
 
-    public bool IsTopmost(Window window)
-    {
-        long extendedStyle = WinApiWrapper.GetWindowLongPtr(window.Handle, (int)Index.GWL_EXSTYLE);
-        return (extendedStyle & (long)WindowExtStyle.WS_EX_TOPMOST) != 0;
-    }
-
     public void SetTopmost(Window window, bool topmost)
     {
         InsertAfter insertAfter = topmost ? InsertAfter.nint_TOPMOST : InsertAfter.nint_NOTOPMOST;
@@ -94,12 +92,10 @@ public sealed class Desktop
     public void SetBorderless(Window window)
     {
         long style = WinApiWrapper.GetWindowLongPtr(window.Handle, (int)Index.GWL_STYLE);
-        style &= ~(long)(WindowStyle.WS_CAPTION | WindowStyle.WS_THICKFRAME | WindowStyle.WS_MINIMIZE | WindowStyle.WS_MAXIMIZE | WindowStyle.WS_SYSMENU);
-        WinApiWrapper.SetWindowLongPtr(window.Handle, (int)Index.GWL_STYLE, (nint)style);
+        WinApiWrapper.SetWindowLongPtr(window.Handle, (int)Index.GWL_STYLE, (nint)(style & ~BorderStyles));
 
         long extendedStyle = WinApiWrapper.GetWindowLongPtr(window.Handle, (int)Index.GWL_EXSTYLE);
-        extendedStyle &= ~(long)(WindowExtStyle.WS_EX_DLGMODALFRAME | WindowExtStyle.WS_EX_CLIENTEDGE | WindowExtStyle.WS_EX_STATICEDGE);
-        WinApiWrapper.SetWindowLongPtr(window.Handle, (int)Index.GWL_EXSTYLE, (nint)extendedStyle);
+        WinApiWrapper.SetWindowLongPtr(window.Handle, (int)Index.GWL_EXSTYLE, (nint)(extendedStyle & ~BorderExtendedStyles));
 
         WinApiWrapper.SetWindowPos(window.Handle, 0, 0, 0, 0, 0,
             (uint)(WindowSPFlags.SWP_FRAMECHANGED | WindowSPFlags.SWP_NOMOVE | WindowSPFlags.SWP_NOSIZE |
@@ -123,7 +119,12 @@ public sealed class Desktop
         if (!WinApiWrapper.GetWindowRect(hWnd, out WinApiWrapper.RECT rect))
             return null;
 
-        return new Window(hWnd, GetCaption(hWnd), GetClassName(hWnd), GetProcessPath(hWnd, processPaths), rect.ToRectangle());
+        long style = WinApiWrapper.GetWindowLongPtr(hWnd, (int)Index.GWL_STYLE);
+        long extendedStyle = WinApiWrapper.GetWindowLongPtr(hWnd, (int)Index.GWL_EXSTYLE);
+
+        return new Window(hWnd, GetCaption(hWnd), GetClassName(hWnd), GetProcessPath(hWnd, processPaths), rect.ToRectangle(),
+            Topmost: (extendedStyle & (long)WindowExtStyle.WS_EX_TOPMOST) != 0,
+            Borderless: (style & BorderStyles) == 0 && (extendedStyle & BorderExtendedStyles) == 0);
     }
 
     private static unsafe List<nint> EnumerateTopLevelWindows()

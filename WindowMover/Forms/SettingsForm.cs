@@ -10,14 +10,16 @@ public partial class SettingsForm : LocalizedForm
 {
     private Desktop desktop;
     private WindowHandlerManager windowHandlerManager;
+    private TimerManager timerManager;
     private HotkeyRegistrator hotkeyRegistrator;
     private HotkeyManager hotkeyManager;
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
-    public SettingsForm(Desktop desktop, WindowHandlerManager windowHandlerManager, HotkeyManager hotkeyManager)
+    public SettingsForm(Desktop desktop, WindowHandlerManager windowHandlerManager, TimerManager timerManager, HotkeyManager hotkeyManager)
     {
         this.desktop = desktop;
         this.windowHandlerManager = windowHandlerManager;
+        this.timerManager = timerManager;
         this.hotkeyManager = hotkeyManager;
 
         InitializeComponent();
@@ -138,7 +140,7 @@ public partial class SettingsForm : LocalizedForm
 
     private void btnSetPosition_Click(object sender, EventArgs e)
     {
-        windowHandlerManager.SetPositions(desktop);
+        timerManager.RunPassNow();
     }
 
     private void SettingsForm_FormClosing(object sender, FormClosingEventArgs e)

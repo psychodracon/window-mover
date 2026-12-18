@@ -143,7 +143,7 @@ class ContextMenus
         SetMenuItemsEnabled(false);
         try
         {
-            using (settingsForm = new Forms.SettingsForm(desktop, windowHandlerManager, hotkeyManager))
+            using (settingsForm = new Forms.SettingsForm(desktop, windowHandlerManager, timerManager, hotkeyManager))
             {
                 settingsForm.ShowDialog();
             }

@@ -81,30 +81,4 @@ public class WindowHandlerManager
 
         return data;
     }
-
-    /// <summary>Applies every active rule once to the windows on screen.</summary>
-    public void SetPositions(Desktop desktop)
-    {
-        IReadOnlyList<Window> snapshot = desktop.Snapshot();
-        nint foregroundWindow = desktop.GetForegroundWindow();
-
-        foreach (WindowHandler rule in windowHandlers.Where(x => x.handlerActive).ToList())
-        {
-            foreach (Window window in RuleMatcher.FindMatches(rule, snapshot))
-            {
-                if (rule.alwaysOnTop && foregroundWindow == window.Handle && !desktop.IsTopmost(window))
-                    desktop.SetTopmost(window, true);
-
-                if (rule.borderless)
-                    desktop.SetBorderless(window);
-
-                if (!rule.changePosition && !rule.changeSize)
-                    continue;
-
-                Point location = rule.changePosition ? new Point(rule.positionX, rule.positionY) : window.Bounds.Location;
-                Size size = rule.changeSize ? new Size(rule.sizeX, rule.sizeY) : window.Bounds.Size;
-                desktop.Move(window, new Rectangle(location, size));
-            }
-        }
-    }
 }
