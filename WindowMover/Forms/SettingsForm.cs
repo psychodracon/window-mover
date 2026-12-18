@@ -11,16 +11,16 @@ public partial class SettingsForm : LocalizedForm
     private Desktop desktop;
     private RuleList ruleList;
     private TimerManager timerManager;
-    private HotkeyRegistrator hotkeyRegistrator;
-    private HotkeyManager hotkeyManager;
+    private HotkeyRecorders hotkeyRecorders = new HotkeyRecorders();
+    private MeetingHotkeys meetingHotkeys;
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
-    public SettingsForm(Desktop desktop, RuleList ruleList, TimerManager timerManager, HotkeyManager hotkeyManager)
+    public SettingsForm(Desktop desktop, RuleList ruleList, TimerManager timerManager, MeetingHotkeys meetingHotkeys)
     {
         this.desktop = desktop;
         this.ruleList = ruleList;
         this.timerManager = timerManager;
-        this.hotkeyManager = hotkeyManager;
+        this.meetingHotkeys = meetingHotkeys;
 
         InitializeComponent();
 
@@ -28,8 +28,6 @@ public partial class SettingsForm : LocalizedForm
         clName.Tag = "l10n:columns.name";
         LocalizeControls();
 
-        hotkeyRegistrator = new HotkeyRegistrator();
-        hotkeyRegistrator.PropertyChanged += HotkeyRegistrator_PropertyChanged;
 
         this.nudSetPositions.DataBindings.Add(new System.Windows.Forms.Binding("Value", Settings.Instance, "TimerSetPositionTimeout", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
         this.Location = Settings.Instance.WindowSettingsLocation;
@@ -47,9 +45,12 @@ public partial class SettingsForm : LocalizedForm
         clActive.DataPropertyName = nameof(Rule.Active);
         clName.DataPropertyName = nameof(Rule.Name);
 
-        tbToggleMuteHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleMuteHotkey"));
-        tbToggleSoundHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleSoundHotkey"));
-        tbToggleCameraHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleCameraHotkey"));
+        // Settings.Instance is read on each use: discarding changes on close replaces it.
+        hotkeyRecorders.Add(btnRegisterToggleMute, tbToggleMuteHotkey, () => Settings.Instance.ToggleMuteHotkey, keys => Settings.Instance.ToggleMuteHotkey = keys);
+        hotkeyRecorders.Add(btnRegisterToggleSound, tbToggleSoundHotkey, () => Settings.Instance.ToggleSoundHotkey, keys => Settings.Instance.ToggleSoundHotkey = keys);
+        hotkeyRecorders.Add(btnRegisterToggleCamera, tbToggleCameraHotkey, () => Settings.Instance.ToggleCameraHotkey, keys => Settings.Instance.ToggleCameraHotkey = keys);
+        hotkeyRecorders.RecordingStarted += (_, _) => meetingHotkeys.Suspend();
+        hotkeyRecorders.RecordingStopped += (_, _) => meetingHotkeys.Resume();
 
         // Updates on click, so closing right away still asks to save the change.
         chkSupportMSTeams.DataBindings.Add(new Binding("Checked", Settings.Instance, nameof(Settings.SupportMSTeams), false, DataSourceUpdateMode.OnPropertyChanged));
@@ -80,7 +81,7 @@ public partial class SettingsForm : LocalizedForm
 
     private void btnAdd_Click(object sender, EventArgs e)
     {
-        WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, hotkeyManager, EditorMode.New);
+        WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, meetingHotkeys, EditorMode.New);
         DialogResult result = form.ShowDialog();
         if (result == DialogResult.OK)
         {
@@ -100,7 +101,7 @@ public partial class SettingsForm : LocalizedForm
     {
         if (dgVHandlers.CurrentRow?.DataBoundItem is Rule rule)
         {
-            WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, hotkeyManager, Classes.EditorMode.Edit, rule);
+            WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, meetingHotkeys, Classes.EditorMode.Edit, rule);
             DialogResult result = form.ShowDialog();
             if (result == DialogResult.OK)
             {
@@ -146,6 +147,8 @@ public partial class SettingsForm : LocalizedForm
 
     private void SettingsForm_FormClosing(object sender, FormClosingEventArgs e)
     {
+        hotkeyRecorders.Stop();
+
         if (e.CloseReason == CloseReason.UserClosing)
         {
             if (Settings.Instance.GetSettingsChanged())
@@ -157,7 +160,6 @@ public partial class SettingsForm : LocalizedForm
                     () =>
                     {
                         Settings.Instance.Load();
-                        hotkeyManager.ReloadHotKeys();
                     },
                     this
                 );
@@ -185,6 +187,7 @@ public partial class SettingsForm : LocalizedForm
     {
         Settings.Instance.Save();
         Settings.Instance.SetSettingsChanged(false);
+        meetingHotkeys.Register(Settings.Instance);
     }
 
 
@@ -198,84 +201,6 @@ public partial class SettingsForm : LocalizedForm
     private void dgVHandlers_CellValueChanged(object sender, DataGridViewCellEventArgs e)
     {
         ruleList.Save();
-    }
-
-    private void btnRegisterToggleMute_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleMute, tbToggleMuteHotkey);
-    }
-
-    private void btnRegisterToggleMute_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, Settings.Instance, "ToggleMuteHotkey");
-    }
-
-    private void btnRegisterToggleSound_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleSound, tbToggleSoundHotkey);
-    }
-
-    private void btnRegisterToggleSound_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, Settings.Instance, "ToggleSoundHotkey");
-    }
-
-    private void btnRegisterToggleCamera_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleCamera, tbToggleCameraHotkey);
-    }
-
-    private void btnRegisterToggleCamera_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, Settings.Instance, "ToggleCameraHotkey");
-    }
-
-    private void SetActiveHotkeyType(HotkeyType hotkey)
-    {
-        hotkeyRegistrator.ActiveHotkeyType = hotkey;
-    }
-
-    private void HotkeyRegistrator_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(hotkeyRegistrator.ActiveHotkeyType))
-        {
-            string record = localizer.GetString("buttons.record", "Register");
-            string finish = localizer.GetString("buttons.finish", "Finish");
-
-            this.btnRegisterToggleMute.Text = record;
-            this.btnRegisterToggleSound.Text = record;
-            this.btnRegisterToggleCamera.Text = record;
-            switch (hotkeyRegistrator.ActiveHotkeyType)
-            {
-                case HotkeyType.None:
-                    break;
-                case HotkeyType.ToggleMute:
-                    btnRegisterToggleMute.Text = finish;
-                    break;
-                case HotkeyType.ToggleSound:
-                    btnRegisterToggleSound.Text = finish;
-                    break;
-                case HotkeyType.ToggleCamera:
-                    btnRegisterToggleCamera.Text = finish;
-                    break;
-                default:
-                    break;
-            }
-        }
-    }
-
-    private TextBox? activeHotkeyTextBox;
-
-    public void ToggleHotKeyButton_Clicked(object sender, HotkeyType hotkey, TextBox textBox)
-    {
-        hotkeyRegistrator.ActiveHotkeyType = hotkeyRegistrator.ActiveHotkeyType == hotkey ? HotkeyType.None : hotkey;
-        activeHotkeyTextBox = textBox;
-    }
-
-    public void ToggleHotKeyButton_KeyDown(object sender, KeyEventArgs e, object settings, string propertyName)
-    {
-        if (hotkeyRegistrator.ActiveHotkeyType != HotkeyType.None && activeHotkeyTextBox != null)
-            hotkeyManager.RegisterGlobalToggleHotkey(hotkeyRegistrator.ActiveHotkeyType, SetActiveHotkeyType, activeHotkeyTextBox, e, settings, propertyName);
     }
 
     private void cbLanguages_SelectedValueChanged(object? sender, EventArgs e)

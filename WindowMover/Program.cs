@@ -1,9 +1,7 @@
 ﻿using System.Runtime.InteropServices;
-using System.Text;
 using Velopack;
 using WindowMover.Classes;
 using WindowMover.Classes.Managers;
-using WindowMover.Classes.Wrappers.Enums;
 using WindowMover.Localization;
 using WindowMover.UIAutomation.Library;
 
@@ -40,18 +38,13 @@ static partial class Program
         Settings.Instance.Load();
         JsonStringLocalizer.Instance.LoadTranslations(Settings.Instance.Language);
 
-        HotkeyManager hotkeyManager = new HotkeyManager();
         Desktop desktop = new Desktop();
         RuleList ruleList = new RuleList();
-        AutomationClient automationClient = new AutomationClient();
         TimerManager timerManager = new TimerManager(desktop, ruleList);
+        using MeetingHotkeys meetingHotkeys = new MeetingHotkeys(desktop, ruleList, new AutomationClient());
+        meetingHotkeys.Register(Settings.Instance);
 
-        int hotkeyBusy = 0;
-
-        hotkeyManager.RegisterHotKeys();
-        HotkeyHandler.HotkeyPressed += HotkeyHandler_HotkeyPressed;
-
-        using (ProcessIcon processIcon = new ProcessIcon(desktop, ruleList, timerManager, hotkeyManager))
+        using (ProcessIcon processIcon = new ProcessIcon(desktop, ruleList, timerManager, meetingHotkeys))
         {
             if (args.Length > 0 && args[0] != null && args[0] == "debug")
                 AllocConsole();
@@ -64,146 +57,9 @@ static partial class Program
         mutex.ReleaseMutex();
         if (restartRequested)
             System.Diagnostics.Process.Start(Application.ExecutablePath, args);
-
-        string GetKeyStroke(Rule rule, HotkeyType hotkeyType)
-        {
-            StringBuilder sb = new StringBuilder();
-            Keys keys = rule.Hotkeys.For(hotkeyType)?.Keys ?? Keys.None;
-            if (keys != Keys.None)
-            {
-                if (keys.HasFlag(Keys.Control))
-                    sb.Append("^");
-                if (keys.HasFlag(Keys.Alt))
-                    sb.Append("%");
-                if (keys.HasFlag(Keys.Shift))
-                    sb.Append("+");
-                sb.Append((char)(keys & Keys.KeyCode));
-            }
-
-            return sb.ToString().ToLower();
-        }
-
-        void HotkeyHandler_HotkeyPressed(object? sender, HotkeyEventArgs e)
-        {
-            Console.WriteLine("HotKey Pressed! Key: {0}, Modifiers: {1}", e.Key, e.Modifiers);
-
-            HotkeyType hotkey = HotkeyType.None;
-
-            if (e.Message.WParam.ToInt32() == hotkeyManager.GetGlobalHotkeyId(HotkeyType.ToggleMute))
-                hotkey = HotkeyType.ToggleMute;
-            else if (e.Message.WParam.ToInt32() == hotkeyManager.GetGlobalHotkeyId(HotkeyType.ToggleSound))
-                hotkey = HotkeyType.ToggleSound;
-            else if (e.Message.WParam.ToInt32() == hotkeyManager.GetGlobalHotkeyId(HotkeyType.ToggleCamera))
-                hotkey = HotkeyType.ToggleCamera;
-
-            if (Interlocked.Exchange(ref hotkeyBusy, 1) == 0)
-            {
-                Task.Run(() =>
-                {
-                    try { HandleHotKey(e, hotkey); }
-                    finally { Volatile.Write(ref hotkeyBusy, 0); }
-                });
-            }
-        }
-
-        void HandleHotKey(HotkeyEventArgs hotkeyEvent, HotkeyType hotkeyType)
-        {
-            Keys keyCode = hotkeyEvent.Key & Keys.KeyCode;
-            List<VKeys> modifiers = new List<VKeys>();
-            if (hotkeyEvent.Modifiers.HasFlag(KeyModifiers.Shift))
-                modifiers.Add(VKeys.SHIFT);
-            if (hotkeyEvent.Modifiers.HasFlag(KeyModifiers.Control))
-                modifiers.Add(VKeys.CONTROL);
-            if (hotkeyEvent.Modifiers.HasFlag(KeyModifiers.Alt))
-                modifiers.Add(VKeys.MENU);
-
-            int retries = 0;
-            bool hotkeyReleased = false;
-            while (retries < 4)
-            {
-                bool modifiersReleased = true;
-
-                foreach (VKeys modifier in modifiers)
-                {
-                    if (IsKeyDown((int)modifier))
-                        modifiersReleased = false;
-                }
-
-                if (!IsKeyDown((int)keyCode) && modifiersReleased == true)
-                {
-                    hotkeyReleased = true;
-                    break;
-                }
-
-                Console.WriteLine("Not all hotkey keys release, retry {0}", retries);
-                retries++;
-                Thread.Sleep(100);
-            }
-
-            if (hotkeyReleased)
-            {
-                nint foregroundWindow = desktop.GetForegroundWindow();
-
-                IReadOnlyList<Window> windows = desktop.Snapshot();
-
-                if (Settings.Instance.SupportMSTeams)
-                {
-                    List<Window> msTeamsWindows = windows.Where(x => x.ProcessPath.Contains("ms-teams.exe", StringComparison.OrdinalIgnoreCase)).ToList();
-
-                    bool actionInvoked = false;
-                    foreach (Window window in msTeamsWindows)
-                    {
-
-                        switch (hotkeyType)
-                        {
-                            case HotkeyType.ToggleMute:
-                                actionInvoked = automationClient.Invoke(window.Handle, "microphone-button");
-                                break;
-                            case HotkeyType.ToggleCamera:
-                                actionInvoked = automationClient.Invoke(window.Handle, "video-button");
-                                break;
-                            default:
-                                break;
-                        }
-
-                        if (actionInvoked)
-                        {
-                            desktop.Activate(foregroundWindow);
-                            break;
-                        }
-                    }
-                }
-
-                foreach (Rule rule in ruleList.GetRules().Where(x => x.Active && (x.Hotkeys.Mute.Enabled || x.Hotkeys.Sound.Enabled || x.Hotkeys.Camera.Enabled)))
-                {
-                    Window? window = RuleMatcher.FindMatches(rule, windows).FirstOrDefault();
-                    if (window != null)
-                    {
-                        Console.WriteLine("Found window: {0}", window.Caption);
-
-                        bool hotkeyIsGlobal = rule.Hotkeys.For(hotkeyType)?.Global ?? false;
-
-                        string keyStroke = GetKeyStroke(rule, hotkeyType);
-                        if (keyStroke != String.Empty)
-                        {
-                            if (!hotkeyIsGlobal)
-                                desktop.Activate(window.Handle);
-
-                            SendKeys.SendWait(keyStroke);
-                            SendKeys.Flush();
-
-                            if (!hotkeyIsGlobal)
-                                desktop.Activate(foregroundWindow);
-                        }
-                    }
-                }
-            }
-        }
-
-        static bool IsKeyDown(int vKey) => (WinApiWrapper.GetAsyncKeyState(vKey) & 0x8000) != 0;
     }
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AllocConsole();
-}
+}

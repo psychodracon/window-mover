@@ -364,8 +364,6 @@ partial class SettingsForm
         btnRegisterToggleCamera.Tag = "l10n:buttons.record";
         btnRegisterToggleCamera.Text = "Register";
         btnRegisterToggleCamera.UseVisualStyleBackColor = true;
-        btnRegisterToggleCamera.Click += btnRegisterToggleCamera_Click;
-        btnRegisterToggleCamera.KeyDown += btnRegisterToggleCamera_KeyDown;
         // 
         // lblToggleSound
         // 
@@ -398,8 +396,6 @@ partial class SettingsForm
         btnRegisterToggleSound.Tag = "l10n:buttons.record";
         btnRegisterToggleSound.Text = "Register";
         btnRegisterToggleSound.UseVisualStyleBackColor = true;
-        btnRegisterToggleSound.Click += btnRegisterToggleSound_Click;
-        btnRegisterToggleSound.KeyDown += btnRegisterToggleSound_KeyDown;
         // 
         // btnRegisterToggleMute
         // 
@@ -411,8 +407,6 @@ partial class SettingsForm
         btnRegisterToggleMute.Tag = "l10n:buttons.record";
         btnRegisterToggleMute.Text = "Register";
         btnRegisterToggleMute.UseVisualStyleBackColor = true;
-        btnRegisterToggleMute.Click += btnRegisterToggleMute_Click;
-        btnRegisterToggleMute.KeyDown += btnRegisterToggleMute_KeyDown;
         // 
         // tbToggleMuteHotkey
         // 

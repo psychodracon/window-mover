@@ -15,7 +15,7 @@ class ContextMenus
     private Desktop desktop;
     private RuleList ruleList;
     private TimerManager timerManager;
-    private HotkeyManager hotkeyManager;
+    private MeetingHotkeys meetingHotkeys;
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
 
@@ -24,12 +24,12 @@ class ContextMenus
 
     bool isPositioningChecked = true;
 
-    public ContextMenus(Desktop desktop, RuleList ruleList, TimerManager timerManager, HotkeyManager hotkeyManager)
+    public ContextMenus(Desktop desktop, RuleList ruleList, TimerManager timerManager, MeetingHotkeys meetingHotkeys)
     {
         this.desktop = desktop;
         this.ruleList = ruleList;
         this.timerManager = timerManager;
-        this.hotkeyManager = hotkeyManager;
+        this.meetingHotkeys = meetingHotkeys;
 
         Task.Run(CheckForUpdates);
     }
@@ -143,7 +143,7 @@ class ContextMenus
         SetMenuItemsEnabled(false);
         try
         {
-            using (settingsForm = new Forms.SettingsForm(desktop, ruleList, timerManager, hotkeyManager))
+            using (settingsForm = new Forms.SettingsForm(desktop, ruleList, timerManager, meetingHotkeys))
             {
                 settingsForm.ShowDialog();
             }
@@ -153,6 +153,9 @@ class ContextMenus
             settingsForm = null;
             SetMenuItemsEnabled(true);
         }
+
+        // Saved or discarded by now: register whatever the settings hold.
+        meetingHotkeys.Register(Settings.Instance);
 
         if (Settings.Instance.Positioning)
             timerManager.RestartSetWindowPositionTimer();
@@ -181,8 +184,6 @@ class ContextMenus
     void Exit_Click(object? sender, EventArgs e)
     {
         Settings.Instance.Save();
-
-        hotkeyManager.UnregisterHotKeys();
 
         Application.Exit();
     }

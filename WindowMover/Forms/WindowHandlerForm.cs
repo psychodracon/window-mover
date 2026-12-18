@@ -11,8 +11,7 @@ public partial class WindowHandlerForm : LocalizedForm
 {
     public EditorMode editorMode;
     private Desktop desktop;
-    private HotkeyRegistrator hotkeyRegistrator;
-    private HotkeyManager hotkeyManager;
+    private HotkeyRecorders hotkeyRecorders = new HotkeyRecorders();
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public DialogResult result { get; set; }
@@ -23,10 +22,9 @@ public partial class WindowHandlerForm : LocalizedForm
 
     private nint LastWindow = nint.Zero;
 
-    public WindowHandlerForm(Desktop desktop, HotkeyManager hotkeyManager, EditorMode editorMode, Rule? item = null)
+    public WindowHandlerForm(Desktop desktop, MeetingHotkeys meetingHotkeys, EditorMode editorMode, Rule? item = null)
     {
         this.desktop = desktop;
-        this.hotkeyManager = hotkeyManager;
 
         this.editorMode = editorMode;
 
@@ -44,8 +42,9 @@ public partial class WindowHandlerForm : LocalizedForm
             this.item = new Rule();
         }
 
-        hotkeyRegistrator = new HotkeyRegistrator();
-        hotkeyRegistrator.PropertyChanged += HotkeyRegistrator_PropertyChanged;
+        hotkeyRecorders.RecordingStarted += (_, _) => meetingHotkeys.Suspend();
+        hotkeyRecorders.RecordingStopped += (_, _) => meetingHotkeys.Resume();
+        FormClosing += (_, _) => hotkeyRecorders.Stop();
 
         //DataSource    
         cbWindowTitle.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -76,9 +75,9 @@ public partial class WindowHandlerForm : LocalizedForm
         chkAlwaysOnTop.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.AlwaysOnTop)));
         chkBorderless.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.Borderless)));
 
-        BindToggle(rule.Hotkeys.Mute, chkToggleMute, chkToggleMuteGlobal, tbToggleMuteHotkey);
-        BindToggle(rule.Hotkeys.Sound, chkToggleSound, chkToggleSoundGlobal, tbToggleSoundHotkey);
-        BindToggle(rule.Hotkeys.Camera, chkToggleCamera, chkToggleCameraGlobal, tbToggleCameraHotkey);
+        BindToggle(rule.Hotkeys.Mute, chkToggleMute, chkToggleMuteGlobal, btnRegisterToggleMute, tbToggleMuteHotkey);
+        BindToggle(rule.Hotkeys.Sound, chkToggleSound, chkToggleSoundGlobal, btnRegisterToggleSound, tbToggleSoundHotkey);
+        BindToggle(rule.Hotkeys.Camera, chkToggleCamera, chkToggleCameraGlobal, btnRegisterToggleCamera, tbToggleCameraHotkey);
 
         pictureBox.MouseDown += pictureBox_MouseDown;
         pictureBox.MouseUp += pictureBox_MouseUp;
@@ -95,11 +94,11 @@ public partial class WindowHandlerForm : LocalizedForm
         useProcessPath.DataBindings.Add(new Binding("Checked", criteria, nameof(Criteria.UseProcessPath)));
     }
 
-    private static void BindToggle(MeetingToggle toggle, CheckBox enabled, CheckBox global, TextBox keys)
+    private void BindToggle(MeetingToggle toggle, CheckBox enabled, CheckBox global, Button record, TextBox keys)
     {
         enabled.DataBindings.Add(new Binding("Checked", toggle, nameof(MeetingToggle.Enabled)));
         global.DataBindings.Add(new Binding("Checked", toggle, nameof(MeetingToggle.Global)));
-        keys.DataBindings.Add(new Binding("Text", toggle, nameof(MeetingToggle.Keys)));
+        hotkeyRecorders.Add(record, keys, () => toggle.Keys, value => toggle.Keys = value);
     }
 
     private void btnOk_Click(object sender, EventArgs e)
@@ -202,83 +201,5 @@ public partial class WindowHandlerForm : LocalizedForm
 
             Cursor = Cursors.Default;
         }
-    }
-
-    private void btnRegisterToggleMute_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleMute, tbToggleMuteHotkey);
-    }
-
-    private void btnRegisterToggleMute_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item.Hotkeys.Mute, nameof(MeetingToggle.Keys));
-    }
-
-    private void btnRegisterToggleSound_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleSound, tbToggleSoundHotkey);
-    }
-
-    private void btnRegisterToggleSound_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item.Hotkeys.Sound, nameof(MeetingToggle.Keys));
-    }
-
-    private void btnRegisterToggleCamera_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleCamera, tbToggleCameraHotkey);
-    }
-
-    private void btnRegisterToggleCamera_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item.Hotkeys.Camera, nameof(MeetingToggle.Keys));
-    }
-
-    private void SetActiveHotkeyType(HotkeyType hotkey)
-    {
-        hotkeyRegistrator.ActiveHotkeyType = hotkey;
-    }
-
-    private void HotkeyRegistrator_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(hotkeyRegistrator.ActiveHotkeyType))
-        {
-            string record = localizer.GetString("buttons.record", "Register");
-            string finish = localizer.GetString("buttons.finish", "Finish");
-
-            this.btnRegisterToggleMute.Text = record;
-            this.btnRegisterToggleSound.Text = record;
-            this.btnRegisterToggleCamera.Text = record;
-            switch (hotkeyRegistrator.ActiveHotkeyType)
-            {
-                case HotkeyType.None:
-                    break;
-                case HotkeyType.ToggleMute:
-                    btnRegisterToggleMute.Text = finish;
-                    break;
-                case HotkeyType.ToggleSound:
-                    btnRegisterToggleSound.Text = finish;
-                    break;
-                case HotkeyType.ToggleCamera:
-                    btnRegisterToggleCamera.Text = finish;
-                    break;
-                default:
-                    break;
-            }
-        }
-    }
-
-    private TextBox? activeHotkeyTextBox;
-
-    public void ToggleHotKeyButton_Clicked(object sender, HotkeyType hotkey, TextBox textBox)
-    {
-        hotkeyRegistrator.ActiveHotkeyType = hotkeyRegistrator.ActiveHotkeyType == hotkey ? HotkeyType.None : hotkey;
-        activeHotkeyTextBox = textBox;
-    }
-
-    public void ToggleHotKeyButton_KeyDown(object sender, KeyEventArgs e, object settings, string propertyName)
-    {
-        if (hotkeyRegistrator.ActiveHotkeyType != HotkeyType.None && activeHotkeyTextBox != null)
-            hotkeyManager.SimulateGlobalToggleHotkeyRegistration(hotkeyRegistrator.ActiveHotkeyType, SetActiveHotkeyType, activeHotkeyTextBox, e, settings, propertyName);
     }
 }

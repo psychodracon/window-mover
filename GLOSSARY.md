@@ -24,3 +24,8 @@ built on WebView2, Electron or CEF shows its content in a child window inside on
 **Window change** [`WindowChange`]: what a pass changes on one window: new bounds, removing borders,
 making it always-on-top. Several matching rules merge into one change: later rules win for bounds,
 flags add up. Anything the window already has is left out.
+
+**Meeting hotkey** [`MeetingHotkeys`, `HotkeyType`]: a global key combination (mute, sound, camera,
+set in Settings) that makes every active rule with that toggle ticked send the app's own shortcut
+to its first matching window, then gives focus back. Global hotkeys pause while a key combination
+is being recorded (`HotkeyRecorders`).

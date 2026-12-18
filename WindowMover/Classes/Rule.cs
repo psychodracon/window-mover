@@ -1,6 +1,4 @@
-﻿using WindowMover.Classes.Managers;
-
-namespace WindowMover.Classes;
+﻿namespace WindowMover.Classes;
 
 /// <summary>
 /// A saved instruction that picks windows by its criteria and moves, resizes or restyles them, or

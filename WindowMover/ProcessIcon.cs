@@ -10,14 +10,14 @@ class ProcessIcon : IDisposable
     TimerManager timerManager;
     Desktop desktop;
     RuleList ruleList;
-    HotkeyManager hotkeyManager;
+    MeetingHotkeys meetingHotkeys;
 
-    public ProcessIcon(Desktop desktop, RuleList ruleList, TimerManager timerManager, HotkeyManager hotkeyManager)
+    public ProcessIcon(Desktop desktop, RuleList ruleList, TimerManager timerManager, MeetingHotkeys meetingHotkeys)
     {
         this.desktop = desktop;
         this.ruleList = ruleList;
         this.timerManager = timerManager;
-        this.hotkeyManager = hotkeyManager;
+        this.meetingHotkeys = meetingHotkeys;
 
         notifyIcon = new NotifyIcon();
     }
@@ -31,7 +31,7 @@ class ProcessIcon : IDisposable
         notifyIcon.Text = String.Format("Window Mover {0}", productVersion);
         notifyIcon.Visible = true;
 
-        ContextMenus contextMenus = new ContextMenus(desktop, ruleList, timerManager, hotkeyManager);
+        ContextMenus contextMenus = new ContextMenus(desktop, ruleList, timerManager, meetingHotkeys);
         notifyIcon.ContextMenuStrip = contextMenus.Create();
         notifyIcon.DoubleClick += (_, _) => contextMenus.ShowSettings();
     }

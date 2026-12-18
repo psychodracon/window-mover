@@ -5,32 +5,11 @@ namespace WindowMover.Classes;
 
 public static class Helpers
 {
-    public static int[] ConvertKeys(Keys keyData)
-    {
-        int modifiers = 0;
-        if (keyData.HasFlag(Keys.Alt))
-            modifiers |= 1;
-        if (keyData.HasFlag(Keys.Control))
-            modifiers |= 2;
-        if (keyData.HasFlag(Keys.Shift))
-            modifiers |= 4;
-
-        int keys = (int)keyData;
-        keys &= ~(int)Keys.Alt;
-        keys &= ~(int)Keys.Control;
-        keys &= ~(int)Keys.Shift;
-
-        return new int[] { keys, modifiers };
-    }
     public static T? GetPropertyValue<T>(object obj, string propName)
     {
         return (T?)obj.GetType().GetProperty(propName)?.GetValue(obj, null);
     }
 
-    public static void SetPropertyValue<T>(object obj, string propName, T value)
-    {
-        obj.GetType().GetProperty(propName)?.SetValue(obj, value);
-    }
     public static byte[] ObjectToByteArray(Object obj)
     {
         return JsonSerializer.SerializeToUtf8Bytes(obj);

@@ -35,11 +35,7 @@ internal static partial class HotkeyHandler
 
     private static void OnHotkeyPressed(HotkeyEventArgs e)
     {
-        if (HotkeyHandler.HotkeyPressed != null && HotkeyHandler.HotkeyPressed.GetInvocationList().Length <= 1)
-        {
-            Console.WriteLine("Hotkey Handler Invocations: {0}", HotkeyHandler.HotkeyPressed.GetInvocationList().Length);
-            HotkeyHandler.HotkeyPressed(null, e);
-        }
+        HotkeyPressed?.Invoke(null, e);
     }
 
     private static volatile MessageWindow _wnd = null!;
