@@ -13,38 +13,33 @@ namespace WindowMover.Classes;
 /// </remarks>
 public static class RuleMatcher
 {
-    public static IEnumerable<Window> FindMatches(WindowHandler rule, IEnumerable<Window> windows)
+    public static IEnumerable<Window> FindMatches(Rule rule, IEnumerable<Window> windows)
     {
         return windows.Where(window => Matches(rule, window));
     }
 
-    public static bool Matches(WindowHandler rule, Window window)
+    public static bool Matches(Rule rule, Window window)
     {
-        string? windowClass = rule.useWindowClass ? rule.windowClass : null;
-        string? processPath = rule.useProcessName ? rule.processName : null;
-
-        if (IsEmpty(rule.windowTitle) && IsEmpty(windowClass) && IsEmpty(processPath))
+        Criteria own = rule.Window;
+        if (IsEmpty(own.Title) && IsEmpty(ClassToCheck(own)) && IsEmpty(ProcessPathToCheck(own)))
             return false;
 
-        if (!MatchesCriteria(window, rule.windowTitle, rule.windowTitleModifier, windowClass, processPath))
+        if (!MatchesCriteria(window, own))
             return false;
 
-        if (!rule.useParent || window.Parent is not { } parent)
-            return true;
-
-        return MatchesCriteria(parent,
-            rule.parentWindowTitle,
-            rule.parentWindowTitleModifier,
-            rule.useParentWindowClass ? rule.parentWindowClass : null,
-            rule.useParentProcessName ? rule.parentProcessName : null);
+        return !rule.UseParent || window.Parent is not { } parent || MatchesCriteria(parent, rule.Parent);
     }
 
-    private static bool MatchesCriteria(Window window, string? title, WindowCompareTemplate titleMode, string? windowClass, string? processPath)
+    private static bool MatchesCriteria(Window window, Criteria criteria)
     {
-        return TextMatches(window.Caption, title, titleMode)
-            && TextMatches(window.Class, windowClass, WindowCompareTemplate.Match)
-            && TextMatches(window.ProcessPath, processPath, WindowCompareTemplate.Contains);
+        return TextMatches(window.Caption, criteria.Title, criteria.TitleMode)
+            && TextMatches(window.Class, ClassToCheck(criteria), WindowCompareTemplate.Match)
+            && TextMatches(window.ProcessPath, ProcessPathToCheck(criteria), WindowCompareTemplate.Contains);
     }
+
+    private static string? ClassToCheck(Criteria criteria) => criteria.UseClass ? criteria.Class : null;
+
+    private static string? ProcessPathToCheck(Criteria criteria) => criteria.UseProcessPath ? criteria.ProcessPath : null;
 
     private static bool TextMatches(string actual, string? expected, WindowCompareTemplate mode)
     {

@@ -42,16 +42,16 @@ static partial class Program
 
         HotkeyManager hotkeyManager = new HotkeyManager();
         Desktop desktop = new Desktop();
-        WindowHandlerManager windowHandlerManager = new WindowHandlerManager();
+        RuleList ruleList = new RuleList();
         AutomationClient automationClient = new AutomationClient();
-        TimerManager timerManager = new TimerManager(desktop, windowHandlerManager);
+        TimerManager timerManager = new TimerManager(desktop, ruleList);
 
         int hotkeyBusy = 0;
 
         hotkeyManager.RegisterHotKeys();
         HotkeyHandler.HotkeyPressed += HotkeyHandler_HotkeyPressed;
 
-        using (ProcessIcon processIcon = new ProcessIcon(desktop, windowHandlerManager, timerManager, hotkeyManager))
+        using (ProcessIcon processIcon = new ProcessIcon(desktop, ruleList, timerManager, hotkeyManager))
         {
             if (args.Length > 0 && args[0] != null && args[0] == "debug")
                 AllocConsole();
@@ -65,22 +65,10 @@ static partial class Program
         if (restartRequested)
             System.Diagnostics.Process.Start(Application.ExecutablePath, args);
 
-        string GetKeyStroke(WindowHandler handler, HotkeyType hotkeyType)
+        string GetKeyStroke(Rule rule, HotkeyType hotkeyType)
         {
             StringBuilder sb = new StringBuilder();
-            Keys keys = Keys.None;
-            switch (hotkeyType)
-            {
-                case HotkeyType.ToggleMute:
-                    keys = handler.toggleMuteHotkey;
-                    break;
-                case HotkeyType.ToggleSound:
-                    keys = handler.toggleSoundHotkey;
-                    break;
-                case HotkeyType.ToggleCamera:
-                    keys = handler.toggleCameraHotkey;
-                    break;
-            }
+            Keys keys = rule.Hotkeys.For(hotkeyType)?.Keys ?? Keys.None;
             if (keys != Keys.None)
             {
                 if (keys.HasFlag(Keys.Control))
@@ -186,22 +174,16 @@ static partial class Program
                     }
                 }
 
-                foreach (WindowHandler handler in windowHandlerManager.GetWindowHandlers().Where(x => x.handlerActive && (x.toggleMute || x.toggleSound || x.toggleCamera)))
+                foreach (Rule rule in ruleList.GetRules().Where(x => x.Active && (x.Hotkeys.Mute.Enabled || x.Hotkeys.Sound.Enabled || x.Hotkeys.Camera.Enabled)))
                 {
-                    Window? window = RuleMatcher.FindMatches(handler, windows).FirstOrDefault();
+                    Window? window = RuleMatcher.FindMatches(rule, windows).FirstOrDefault();
                     if (window != null)
                     {
                         Console.WriteLine("Found window: {0}", window.Caption);
 
-                        bool hotkeyIsGlobal = false;
-                        if (hotkeyType == HotkeyType.ToggleMute && handler.toggleMuteIsGlobal
-                            || hotkeyType == HotkeyType.ToggleSound && handler.toggleSoundIsGlobal
-                            || hotkeyType == HotkeyType.ToggleCamera && handler.toggleCameraIsGlobal)
-                        {
-                            hotkeyIsGlobal = true;
-                        }
+                        bool hotkeyIsGlobal = rule.Hotkeys.For(hotkeyType)?.Global ?? false;
 
-                        string keyStroke = GetKeyStroke(handler, hotkeyType);
+                        string keyStroke = GetKeyStroke(rule, hotkeyType);
                         if (keyStroke != String.Empty)
                         {
                             if (!hotkeyIsGlobal)

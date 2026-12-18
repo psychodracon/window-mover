@@ -18,9 +18,9 @@ public static class Positioning
     /// removed or always-on-top set if any of them asks. Always-on-top takes effect only while the
     /// window is the foreground window.
     /// </remarks>
-    public static IReadOnlyList<WindowChange> Plan(IEnumerable<WindowHandler> rules, IReadOnlyList<Window> snapshot, nint foregroundWindow)
+    public static IReadOnlyList<WindowChange> Plan(IEnumerable<Rule> rules, IReadOnlyList<Window> snapshot, nint foregroundWindow)
     {
-        List<WindowHandler> activeRules = rules.Where(rule => rule.handlerActive).ToList();
+        List<Rule> activeRules = rules.Where(rule => rule.Active).ToList();
         List<WindowChange> changes = new List<WindowChange>();
 
         foreach (Window window in snapshot)
@@ -30,14 +30,14 @@ public static class Positioning
             bool borderless = false;
             bool alwaysOnTop = false;
 
-            foreach (WindowHandler rule in activeRules.Where(rule => RuleMatcher.Matches(rule, window)))
+            foreach (Rule rule in activeRules.Where(rule => RuleMatcher.Matches(rule, window)))
             {
-                if (rule.changePosition)
-                    location = new Point(rule.positionX, rule.positionY);
-                if (rule.changeSize)
-                    size = new Size(rule.sizeX, rule.sizeY);
-                borderless |= rule.borderless;
-                alwaysOnTop |= rule.alwaysOnTop;
+                if (rule.Placement.ChangePosition)
+                    location = new Point(rule.Placement.X, rule.Placement.Y);
+                if (rule.Placement.ChangeSize)
+                    size = new Size(rule.Placement.Width, rule.Placement.Height);
+                borderless |= rule.Placement.Borderless;
+                alwaysOnTop |= rule.Placement.AlwaysOnTop;
             }
 
             Rectangle bounds = new Rectangle(location, size);
@@ -53,7 +53,7 @@ public static class Positioning
     }
 
     /// <summary>Runs one positioning pass on the windows on screen.</summary>
-    public static void Apply(Desktop desktop, IEnumerable<WindowHandler> rules)
+    public static void Apply(Desktop desktop, IEnumerable<Rule> rules)
     {
         IReadOnlyList<Window> snapshot = desktop.Snapshot();
 

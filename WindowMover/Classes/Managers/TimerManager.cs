@@ -10,15 +10,15 @@ public class TimerManager
 {
     private System.Windows.Forms.Timer setWindowPositionTimer = new System.Windows.Forms.Timer();
     private Desktop desktop;
-    private WindowHandlerManager windowHandlerManager;
+    private RuleList ruleList;
 
     BackgroundWorker worker = new BackgroundWorker();
     private bool passRequested;
 
-    public TimerManager(Desktop desktop, WindowHandlerManager windowHandlerManager)
+    public TimerManager(Desktop desktop, RuleList ruleList)
     {
         this.desktop = desktop;
-        this.windowHandlerManager = windowHandlerManager;
+        this.ruleList = ruleList;
 
         worker.DoWork += Worker_DoWork;
         worker.RunWorkerCompleted += Worker_RunWorkerCompleted;
@@ -72,14 +72,14 @@ public class TimerManager
     private void StartPass()
     {
         // Copied here, on the UI thread, so the pass never reads the list while the settings form edits it.
-        worker.RunWorkerAsync(windowHandlerManager.GetWindowHandlers());
+        worker.RunWorkerAsync(ruleList.GetRules());
     }
 
     private void Worker_DoWork(object? sender, DoWorkEventArgs e)
     {
         try
         {
-            Positioning.Apply(desktop, (List<WindowHandler>)e.Argument!);
+            Positioning.Apply(desktop, (List<Rule>)e.Argument!);
         }
         catch (Exception exp)
         {

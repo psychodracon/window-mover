@@ -2,9 +2,9 @@
 
 Domain terms for window-mover. Code names that differ are given in brackets.
 
-**Rule** [`WindowHandler`, UI: "handle" / "zaczep"]: a saved instruction that picks windows by its
-criteria and moves, resizes or restyles them, or sends meeting hotkeys to them. The class keeps its
-old name because saved rules (`data.dat`) are deserialized into it.
+**Rule** [`Rule`, UI: "handle" / "zaczep"]: a saved instruction that picks windows by its criteria and
+moves, resizes or restyles them, or sends meeting hotkeys to them. The list is `RuleList`, saved in
+`data.dat` as a versioned `RuleFile`.
 
 **Criterion**: one text a rule compares against a window: the title (with a compare mode: equals,
 begins with, ends with, contains), the class (must be equal) or the process path (must contain it).

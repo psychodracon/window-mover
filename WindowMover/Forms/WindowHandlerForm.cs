@@ -17,13 +17,13 @@ public partial class WindowHandlerForm : LocalizedForm
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public DialogResult result { get; set; }
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public WindowHandler item { get; set; }
+    public Rule item { get; set; }
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
 
     private nint LastWindow = nint.Zero;
 
-    public WindowHandlerForm(Desktop desktop, HotkeyManager hotkeyManager, EditorMode editorMode, WindowHandler? item = null)
+    public WindowHandlerForm(Desktop desktop, HotkeyManager hotkeyManager, EditorMode editorMode, Rule? item = null)
     {
         this.desktop = desktop;
         this.hotkeyManager = hotkeyManager;
@@ -41,7 +41,7 @@ public partial class WindowHandlerForm : LocalizedForm
         else
         {
             this.Text = localizer.GetString("views.addHandle", "Add new handle");
-            this.item = new WindowHandler();
+            this.item = new Rule();
         }
 
         hotkeyRegistrator = new HotkeyRegistrator();
@@ -59,58 +59,53 @@ public partial class WindowHandlerForm : LocalizedForm
         cbParentWindowTitle.DataSource = new BindingSource(Dictionaries.windowCompareTemplateDictionary, "");
 
         //Binding
-        tbHandlerName.DataBindings.Add(new Binding("Text", this.item, "handlerName"));
+        Rule rule = this.item;
+        tbHandlerName.DataBindings.Add(new Binding("Text", rule, nameof(Rule.Name)));
 
-        tbWindowTitle.DataBindings.Add(new Binding("Text", this.item, "windowTitle"));
-        cbWindowTitle.DataBindings.Add(new Binding("SelectedValue", this.item, "windowTitleModifier"));
-        tbWindowClass.DataBindings.Add(new Binding("Text", this.item, "windowClass"));
-        chkWindowClass.DataBindings.Add(new Binding("Checked", this.item, "useWindowClass"));
+        BindCriteria(rule.Window, tbWindowTitle, cbWindowTitle, tbWindowClass, chkWindowClass, tbProcessName, chkProcessName);
+        chkParent.DataBindings.Add(new Binding("Checked", rule, nameof(Rule.UseParent)));
+        BindCriteria(rule.Parent, tbParentWindowTitle, cbParentWindowTitle, tbParentWindowClass, chkParentWindowClass, tbParentProcessName, chkParentProcessName);
 
-        tbProcessName.DataBindings.Add(new Binding("Text", this.item, "processName"));
-        chkProcessName.DataBindings.Add(new Binding("Checked", this.item, "useProcessName"));
+        Placement placement = rule.Placement;
+        chkSetPosition.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.ChangePosition)));
+        tbPositionX.DataBindings.Add(new Binding("Text", placement, nameof(Placement.X)));
+        tbPositionY.DataBindings.Add(new Binding("Text", placement, nameof(Placement.Y)));
+        chkSetSize.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.ChangeSize)));
+        tbSizeX.DataBindings.Add(new Binding("Text", placement, nameof(Placement.Width)));
+        tbSizeY.DataBindings.Add(new Binding("Text", placement, nameof(Placement.Height)));
+        chkAlwaysOnTop.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.AlwaysOnTop)));
+        chkBorderless.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.Borderless)));
 
-        chkParent.DataBindings.Add(new Binding("Checked", this.item, "useParent"));
-
-        tbParentWindowTitle.DataBindings.Add(new Binding("Text", this.item, "parentWindowTitle"));
-        cbParentWindowTitle.DataBindings.Add(new Binding("SelectedValue", this.item, "parentWindowTitleModifier"));
-        tbParentWindowClass.DataBindings.Add(new Binding("Text", this.item, "parentWindowClass"));
-        chkParentWindowClass.DataBindings.Add(new Binding("Checked", this.item, "useParentWindowClass"));
-
-        tbParentProcessName.DataBindings.Add(new Binding("Text", this.item, "parentProcessName"));
-        chkParentProcessName.DataBindings.Add(new Binding("Checked", this.item, "useParentProcessName"));
-
-        chkSetPosition.DataBindings.Add(new Binding("Checked", this.item, "changePosition"));
-        tbPositionX.DataBindings.Add(new Binding("Text", this.item, "positionX"));
-        tbPositionY.DataBindings.Add(new Binding("Text", this.item, "positionY"));
-
-        chkSetSize.DataBindings.Add(new Binding("Checked", this.item, "changeSize"));
-        tbSizeX.DataBindings.Add(new Binding("Text", this.item, "sizeX"));
-        tbSizeY.DataBindings.Add(new Binding("Text", this.item, "sizeY"));
-
-        chkAlwaysOnTop.DataBindings.Add(new Binding("Checked", this.item, "alwaysOnTop"));
-        chkBorderless.DataBindings.Add(new Binding("Checked", this.item, "borderless"));
-
-        chkToggleMute.DataBindings.Add(new Binding("Checked", this.item, "toggleMute"));
-        chkToggleSound.DataBindings.Add(new Binding("Checked", this.item, "toggleSound"));
-        chkToggleCamera.DataBindings.Add(new Binding("Checked", this.item, "toggleCamera"));
-
-        chkToggleMuteGlobal.DataBindings.Add(new Binding("Checked", this.item, "toggleMuteIsGlobal"));
-        chkToggleSoundGlobal.DataBindings.Add(new Binding("Checked", this.item, "toggleSoundIsGlobal"));
-        chkToggleCameraGlobal.DataBindings.Add(new Binding("Checked", this.item, "toggleCameraIsGlobal"));
-
-        tbToggleMuteHotkey.DataBindings.Add(new Binding("Text", this.item, "toggleMuteHotkey"));
-        tbToggleSoundHotkey.DataBindings.Add(new Binding("Text", this.item, "toggleSoundHotkey"));
-        tbToggleCameraHotkey.DataBindings.Add(new Binding("Text", this.item, "toggleCameraHotkey"));
+        BindToggle(rule.Hotkeys.Mute, chkToggleMute, chkToggleMuteGlobal, tbToggleMuteHotkey);
+        BindToggle(rule.Hotkeys.Sound, chkToggleSound, chkToggleSoundGlobal, tbToggleSoundHotkey);
+        BindToggle(rule.Hotkeys.Camera, chkToggleCamera, chkToggleCameraGlobal, tbToggleCameraHotkey);
 
         pictureBox.MouseDown += pictureBox_MouseDown;
         pictureBox.MouseUp += pictureBox_MouseUp;
         pictureBox.MouseMove += pictureBox_MouseMove;
     }
 
+    private static void BindCriteria(Criteria criteria, TextBox title, ComboBox titleMode, TextBox windowClass, CheckBox useClass, TextBox processPath, CheckBox useProcessPath)
+    {
+        title.DataBindings.Add(new Binding("Text", criteria, nameof(Criteria.Title)));
+        titleMode.DataBindings.Add(new Binding("SelectedValue", criteria, nameof(Criteria.TitleMode)));
+        windowClass.DataBindings.Add(new Binding("Text", criteria, nameof(Criteria.Class)));
+        useClass.DataBindings.Add(new Binding("Checked", criteria, nameof(Criteria.UseClass)));
+        processPath.DataBindings.Add(new Binding("Text", criteria, nameof(Criteria.ProcessPath)));
+        useProcessPath.DataBindings.Add(new Binding("Checked", criteria, nameof(Criteria.UseProcessPath)));
+    }
+
+    private static void BindToggle(MeetingToggle toggle, CheckBox enabled, CheckBox global, TextBox keys)
+    {
+        enabled.DataBindings.Add(new Binding("Checked", toggle, nameof(MeetingToggle.Enabled)));
+        global.DataBindings.Add(new Binding("Checked", toggle, nameof(MeetingToggle.Global)));
+        keys.DataBindings.Add(new Binding("Text", toggle, nameof(MeetingToggle.Keys)));
+    }
+
     private void btnOk_Click(object sender, EventArgs e)
     {
-        item.handlerName = item.handlerName == null ? item.handlerName = "Handle" : item.handlerName;
-        item.windowClass = item.windowClass == null ? item.windowClass = "" : item.windowClass;
+        if (String.IsNullOrWhiteSpace(item.Name))
+            item.Name = "Handle";
 
         DialogResult = DialogResult.OK;
         this.Close();
@@ -151,23 +146,23 @@ public partial class WindowHandlerForm : LocalizedForm
         if (hWnd == nint.Zero || desktop.Describe(hWnd) is not { } window)
             return;
 
-        tbWindowTitle.Text = item.windowTitle = window.Caption;
-        tbWindowClass.Text = item.windowClass = window.Class;
-        tbProcessName.Text = item.processName = window.ProcessPath;
+        tbWindowTitle.Text = item.Window.Title = window.Caption;
+        tbWindowClass.Text = item.Window.Class = window.Class;
+        tbProcessName.Text = item.Window.ProcessPath = window.ProcessPath;
 
-        item.positionX = window.Bounds.X;
-        item.positionY = window.Bounds.Y;
-        item.sizeX = window.Bounds.Width;
-        item.sizeY = window.Bounds.Height;
+        item.Placement.X = window.Bounds.X;
+        item.Placement.Y = window.Bounds.Y;
+        item.Placement.Width = window.Bounds.Width;
+        item.Placement.Height = window.Bounds.Height;
 
-        tbPositionX.Text = item.positionX.ToString();
-        tbPositionY.Text = item.positionY.ToString();
-        tbSizeX.Text = item.sizeX.ToString();
-        tbSizeY.Text = item.sizeY.ToString();
+        tbPositionX.Text = item.Placement.X.ToString();
+        tbPositionY.Text = item.Placement.Y.ToString();
+        tbSizeX.Text = item.Placement.Width.ToString();
+        tbSizeY.Text = item.Placement.Height.ToString();
 
-        tbParentWindowTitle.Text = item.parentWindowTitle = window.Parent?.Caption ?? "";
-        tbParentWindowClass.Text = item.parentWindowClass = window.Parent?.Class ?? "";
-        tbParentProcessName.Text = item.parentProcessName = window.Parent?.ProcessPath ?? "";
+        tbParentWindowTitle.Text = item.Parent.Title = window.Parent?.Caption ?? "";
+        tbParentWindowClass.Text = item.Parent.Class = window.Parent?.Class ?? "";
+        tbParentProcessName.Text = item.Parent.ProcessPath = window.Parent?.ProcessPath ?? "";
     }
 
     private void pictureBox_MouseDown(object? sender, System.Windows.Forms.MouseEventArgs e)
@@ -216,7 +211,7 @@ public partial class WindowHandlerForm : LocalizedForm
 
     private void btnRegisterToggleMute_KeyDown(object sender, KeyEventArgs e)
     {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item, "toggleMuteHotkey");
+        this.ToggleHotKeyButton_KeyDown(sender, e, item.Hotkeys.Mute, nameof(MeetingToggle.Keys));
     }
 
     private void btnRegisterToggleSound_Click(object sender, EventArgs e)
@@ -226,7 +221,7 @@ public partial class WindowHandlerForm : LocalizedForm
 
     private void btnRegisterToggleSound_KeyDown(object sender, KeyEventArgs e)
     {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item, "toggleSoundHotkey");
+        this.ToggleHotKeyButton_KeyDown(sender, e, item.Hotkeys.Sound, nameof(MeetingToggle.Keys));
     }
 
     private void btnRegisterToggleCamera_Click(object sender, EventArgs e)
@@ -236,7 +231,7 @@ public partial class WindowHandlerForm : LocalizedForm
 
     private void btnRegisterToggleCamera_KeyDown(object sender, KeyEventArgs e)
     {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item, "toggleCameraHotkey");
+        this.ToggleHotKeyButton_KeyDown(sender, e, item.Hotkeys.Camera, nameof(MeetingToggle.Keys));
     }
 
     private void SetActiveHotkeyType(HotkeyType hotkey)

@@ -11,20 +11,20 @@ public class PositioningTests
         return new Window(handle, caption, "AppClass", @"C:\Apps\app.exe", StartBounds, Topmost: topmost, Borderless: borderless);
     }
 
-    private static WindowHandler Rule(string title)
+    private static Rule Rule(string title)
     {
-        return new WindowHandler { windowTitle = title, windowTitleModifier = WindowCompareTemplate.Match };
+        return new Rule { Window = { Title = title, TitleMode = WindowCompareTemplate.Match } };
     }
 
-    private static WindowHandler MoveRule(string title, int x, int y, int width, int height)
+    private static Rule MoveRule(string title, int x, int y, int width, int height)
     {
-        WindowHandler rule = Rule(title);
-        rule.changePosition = true;
-        rule.positionX = x;
-        rule.positionY = y;
-        rule.changeSize = true;
-        rule.sizeX = width;
-        rule.sizeY = height;
+        Rule rule = Rule(title);
+        rule.Placement.ChangePosition = true;
+        rule.Placement.X = x;
+        rule.Placement.Y = y;
+        rule.Placement.ChangeSize = true;
+        rule.Placement.Width = width;
+        rule.Placement.Height = height;
         return rule;
     }
 
@@ -41,10 +41,10 @@ public class PositioningTests
     [Fact]
     public void Position_only_keeps_the_size_and_size_only_keeps_the_position()
     {
-        WindowHandler positionRule = MoveRule("Steam", 100, 50, 0, 0);
-        positionRule.changeSize = false;
-        WindowHandler sizeRule = MoveRule("Discord", 0, 0, 800, 600);
-        sizeRule.changePosition = false;
+        Rule positionRule = MoveRule("Steam", 100, 50, 0, 0);
+        positionRule.Placement.ChangeSize = false;
+        Rule sizeRule = MoveRule("Discord", 0, 0, 800, 600);
+        sizeRule.Placement.ChangePosition = false;
 
         IReadOnlyList<WindowChange> changes = Positioning.Plan([positionRule, sizeRule], [MakeWindow("Steam", 1), MakeWindow("Discord", 2)], 0);
 
@@ -60,8 +60,8 @@ public class PositioningTests
     [Fact]
     public void Unmatched_windows_and_inactive_rules_change_nothing()
     {
-        WindowHandler inactive = MoveRule("Steam", 100, 50, 800, 600);
-        inactive.handlerActive = false;
+        Rule inactive = MoveRule("Steam", 100, 50, 800, 600);
+        inactive.Active = false;
 
         Assert.Empty(Positioning.Plan([inactive, MoveRule("Discord", 100, 50, 800, 600)], [MakeWindow("Steam")], 0));
     }
@@ -69,9 +69,9 @@ public class PositioningTests
     [Fact]
     public void Later_rule_wins_for_bounds_and_flags_add_up()
     {
-        WindowHandler first = MoveRule("Steam", 100, 50, 800, 600);
-        first.borderless = true;
-        WindowHandler second = MoveRule("Steam", 200, 60, 900, 700);
+        Rule first = MoveRule("Steam", 100, 50, 800, 600);
+        first.Placement.Borderless = true;
+        Rule second = MoveRule("Steam", 200, 60, 900, 700);
 
         WindowChange change = Assert.Single(Positioning.Plan([first, second], [MakeWindow("Steam")], 0));
 
@@ -82,8 +82,8 @@ public class PositioningTests
     [Fact]
     public void Rule_without_move_does_not_stop_later_rules()
     {
-        WindowHandler bordersOnly = Rule("Steam");
-        bordersOnly.borderless = true;
+        Rule bordersOnly = Rule("Steam");
+        bordersOnly.Placement.Borderless = true;
 
         IReadOnlyList<WindowChange> changes = Positioning.Plan(
             [bordersOnly, MoveRule("Discord", 100, 50, 800, 600)],
@@ -96,8 +96,8 @@ public class PositioningTests
     [Fact]
     public void Borders_are_removed_only_from_windows_that_still_have_them()
     {
-        WindowHandler rule = Rule("Steam");
-        rule.borderless = true;
+        Rule rule = Rule("Steam");
+        rule.Placement.Borderless = true;
 
         Assert.True(Assert.Single(Positioning.Plan([rule], [MakeWindow("Steam")], 0)).RemoveBorders);
         Assert.Empty(Positioning.Plan([rule], [MakeWindow("Steam", borderless: true)], 0));
@@ -106,8 +106,8 @@ public class PositioningTests
     [Fact]
     public void Always_on_top_applies_to_the_foreground_window_that_is_not_yet_topmost()
     {
-        WindowHandler rule = Rule("Steam");
-        rule.alwaysOnTop = true;
+        Rule rule = Rule("Steam");
+        rule.Placement.AlwaysOnTop = true;
 
         Assert.True(Assert.Single(Positioning.Plan([rule], [MakeWindow("Steam", handle: 7)], 7)).MakeTopmost);
         Assert.Empty(Positioning.Plan([rule], [MakeWindow("Steam", handle: 7)], 8));

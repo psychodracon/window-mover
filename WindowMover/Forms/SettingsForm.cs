@@ -9,16 +9,16 @@ namespace WindowMover.Forms;
 public partial class SettingsForm : LocalizedForm
 {
     private Desktop desktop;
-    private WindowHandlerManager windowHandlerManager;
+    private RuleList ruleList;
     private TimerManager timerManager;
     private HotkeyRegistrator hotkeyRegistrator;
     private HotkeyManager hotkeyManager;
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
-    public SettingsForm(Desktop desktop, WindowHandlerManager windowHandlerManager, TimerManager timerManager, HotkeyManager hotkeyManager)
+    public SettingsForm(Desktop desktop, RuleList ruleList, TimerManager timerManager, HotkeyManager hotkeyManager)
     {
         this.desktop = desktop;
-        this.windowHandlerManager = windowHandlerManager;
+        this.ruleList = ruleList;
         this.timerManager = timerManager;
         this.hotkeyManager = hotkeyManager;
 
@@ -39,13 +39,13 @@ public partial class SettingsForm : LocalizedForm
         dgVHandlers.MultiSelect = false;
         dgVHandlers.AutoGenerateColumns = false;
         dgVHandlers.AllowUserToAddRows = false;
-        dgVHandlers.DataSource = windowHandlerManager.windowHandlers;
+        dgVHandlers.DataSource = ruleList.Rules;
 
         dgVHandlers.AllowUserToResizeColumns = false;
         dgVHandlers.AllowUserToOrderColumns = false;
 
-        clActive.DataPropertyName = "handlerActive";
-        clName.DataPropertyName = "handlerName";
+        clActive.DataPropertyName = nameof(Rule.Active);
+        clName.DataPropertyName = nameof(Rule.Name);
 
         tbToggleMuteHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleMuteHotkey"));
         tbToggleSoundHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleSoundHotkey"));
@@ -83,13 +83,13 @@ public partial class SettingsForm : LocalizedForm
         DialogResult result = form.ShowDialog();
         if (result == DialogResult.OK)
         {
-            if (windowHandlerManager.CheckIfElementExists(form.item))
+            if (ruleList.Contains(form.item.Name))
             {
                 InformationalDialog.Create(localizer.GetString("dialogs.handleExists.title", "Handle exists"), localizer.GetString("dialogs.handleExists.message", "Handle with given name already exists!"), localizer.GetString("dialogs.handleExists.okText", "OK"), this);
             }
             else
             {
-                windowHandlerManager.Add(form.item);
+                ruleList.Add(form.item);
                 RefreshAndSave();
             }
         }
@@ -97,13 +97,13 @@ public partial class SettingsForm : LocalizedForm
 
     private void btnEdit_Click(object sender, EventArgs e)
     {
-        if (dgVHandlers.CurrentRow?.DataBoundItem is WindowHandler handler)
+        if (dgVHandlers.CurrentRow?.DataBoundItem is Rule rule)
         {
-            WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, hotkeyManager, Classes.EditorMode.Edit, handler);
+            WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, hotkeyManager, Classes.EditorMode.Edit, rule);
             DialogResult result = form.ShowDialog();
             if (result == DialogResult.OK)
             {
-                windowHandlerManager.Update(form.item);
+                ruleList.Update(form.item);
                 RefreshAndSave();
             }
         }
@@ -121,9 +121,9 @@ public partial class SettingsForm : LocalizedForm
             localizer.GetString("dialogs.handleDelete.noText", "Cancel"),
             () =>
             {
-                if (dgVHandlers.CurrentRow?.DataBoundItem is WindowHandler handler)
+                if (dgVHandlers.CurrentRow?.DataBoundItem is Rule rule)
                 {
-                    windowHandlerManager.Remove(handler);
+                    ruleList.Remove(rule);
                     RefreshAndSave();
                 }
             },
@@ -135,7 +135,7 @@ public partial class SettingsForm : LocalizedForm
     private void RefreshAndSave()
     {
         dgVHandlers.Invalidate();
-        windowHandlerManager.Save();
+        ruleList.Save();
     }
 
     private void btnSetPosition_Click(object sender, EventArgs e)
@@ -204,7 +204,7 @@ public partial class SettingsForm : LocalizedForm
 
     private void dgVHandlers_CellValueChanged(object sender, DataGridViewCellEventArgs e)
     {
-        windowHandlerManager.Save();
+        ruleList.Save();
     }
 
     private void btnRegisterToggleMute_Click(object sender, EventArgs e)

@@ -19,6 +19,8 @@ Tests (xUnit v3, `WindowMover.Tests`) cover the Win32-free modules such as `Rule
 
 - New user-visible strings go into both `WindowMover/Resources/en-US.json` and `pl-PL.json`.
 - The `vpk` tool (`.config/dotnet-tools.json`) and the `Velopack` package stay on the same version.
+- Changing what `Rule` saves needs a new `RuleFile.CurrentVersion` and an upgrade class in
+  `WindowMover/Classes/Migrations` (see `RuleFileV1`), so rules saved by older versions still load.
 
 ## Git and releases
 

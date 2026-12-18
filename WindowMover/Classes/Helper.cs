@@ -92,17 +92,6 @@ public static class Helpers
         return null;
     }
 
-    public static void CopyProperties(this WindowHandler destination, WindowHandler source)
-    {
-        // Iterate the Properties of the destination instance and  
-        // populate them from their source counterparts  
-        PropertyInfo[] destinationProperties = destination.GetType().GetProperties();
-        foreach (PropertyInfo destinationPi in destinationProperties)
-        {
-            destinationPi.SetValue(destination, destinationPi.GetValue(source, null), null);
-        }
-    }
-
     public static T DeepCopy<T>(T input)
     {
         var jsonString = JsonSerializer.Serialize(input);
