@@ -1,7 +1,11 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace WindowMover.Classes;
 
+/// <summary>
+/// App-wide settings, saved in <c>settings.dat</c>. The property names are the file format. Setting a
+/// property to a new value marks the settings as changed, so Settings can ask before discarding them.
+/// </summary>
 [Serializable]
 public partial class Settings
 {
@@ -15,124 +19,31 @@ public partial class Settings
         }
     }
 
-    private bool settingsChanged { get; set; }
+    private bool settingsChanged;
 
-    private System.Drawing.Point windowSettingsLocation = new System.Drawing.Point();
-    public System.Drawing.Point WindowSettingsLocation
-    {
-        get { return windowSettingsLocation; }
-        set
-        {
-            if (value != windowSettingsLocation)
-            {
-                windowSettingsLocation = value; settingsChanged = true;
-            }
-        }
-    }
-
-    private System.Drawing.Size windowSettingsSize = new System.Drawing.Size();
-    public System.Drawing.Size WindowSettingsSize
-    {
-        get { return windowSettingsSize; }
-        set
-        {
-            if (value != windowSettingsSize) { windowSettingsSize = value; settingsChanged = true; }
-        }
-    }
-
-    private int timerFullscreenDetectionTimeout;
-    public int TimerFullscreenDetectionTimeout
-    {
-        get { return timerFullscreenDetectionTimeout; }
-        set
-        {
-            if (value != timerFullscreenDetectionTimeout)
-            {
-                timerFullscreenDetectionTimeout = value; settingsChanged = true;
-            }
-        }
-    }
-
-    private int timerSetPositionTimeout;
-    public int TimerSetPositionTimeout
-    {
-        get { return timerSetPositionTimeout; }
-        set
-        {
-            if (value != timerSetPositionTimeout) { timerSetPositionTimeout = value; settingsChanged = true; }
-        }
-    }
-
-    private bool positioning;
-    public bool Positioning
-    {
-        get { return positioning; }
-        set
-        {
-            if (value != positioning) { positioning = value; settingsChanged = true; }
-        }
-    }
-
-    private Keys toggleMuteHotkey;
-    public Keys ToggleMuteHotkey
-    {
-        get { return toggleMuteHotkey; }
-        set
-        {
-            if (value != toggleMuteHotkey) { toggleMuteHotkey = value; settingsChanged = true; }
-        }
-    }
-
-    private Keys toggleSoundHotkey;
-    public Keys ToggleSoundHotkey
-    {
-        get { return toggleSoundHotkey; }
-        set
-        {
-            if (value != toggleSoundHotkey) { toggleSoundHotkey = value; settingsChanged = true; }
-        }
-    }
-
-    private Keys toggleCameraHotkey;
-    public Keys ToggleCameraHotkey
-    {
-        get { return toggleCameraHotkey; }
-        set
-        {
-            if (value != toggleCameraHotkey) { toggleCameraHotkey = value; settingsChanged = true; }
-        }
-    }
-
-    private bool supportMSTeams;
-    public bool SupportMSTeams
-    {
-        get { return supportMSTeams; }
-        set
-        {
-            if (value != supportMSTeams) { supportMSTeams = value; settingsChanged = true; }
-        }
-    }
-
-    private string language;
-    public string Language
-    {
-        get { return language; }
-        set
-        {
-            if (value != language) { language = value; settingsChanged = true; }
-        }
-    }
+    public System.Drawing.Point WindowSettingsLocation { get; set => SetField(ref field, value); } = new System.Drawing.Point(0, 0);
+    public System.Drawing.Size WindowSettingsSize { get; set => SetField(ref field, value); } = new System.Drawing.Size(500, 500);
+    public int TimerFullscreenDetectionTimeout { get; set => SetField(ref field, value); } = 1500;
+    public int TimerSetPositionTimeout { get; set => SetField(ref field, value); } = 2500;
+    public bool Positioning { get; set => SetField(ref field, value); } = true;
+    public Keys ToggleMuteHotkey { get; set => SetField(ref field, value); }
+    public Keys ToggleSoundHotkey { get; set => SetField(ref field, value); }
+    public Keys ToggleCameraHotkey { get; set => SetField(ref field, value); }
+    public bool SupportMSTeams { get; set => SetField(ref field, value); }
+    public string Language { get; set => SetField(ref field, value); } = "en-US";
 
     [JsonConstructorAttribute]
     private Settings()
     {
-        this.language = "en-US";
-        this.windowSettingsLocation = new System.Drawing.Point(0, 0);
-        this.windowSettingsSize = new System.Drawing.Size(500, 500);
-        this.timerFullscreenDetectionTimeout = 1500;
-        this.timerSetPositionTimeout = 2500;
-        this.positioning = true;
-        this.settingsChanged = false;
+    }
+
+    private void SetField<T>(ref T field, T value)
+    {
+        if (!EqualityComparer<T>.Default.Equals(field, value))
+        {
+            field = value;
+            settingsChanged = true;
+        }
     }
 
     public bool Save()

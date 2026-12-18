@@ -530,7 +530,6 @@ partial class SettingsForm
         chkSupportMSTeams.Tag = "l10n:checkboxes.msTeamsSupport";
         chkSupportMSTeams.Text = "Enable Microsoft Teams support (New version only)";
         chkSupportMSTeams.UseVisualStyleBackColor = true;
-        chkSupportMSTeams.CheckedChanged += chkSupportMSTeams_CheckedChanged;
         // 
         // SettingsForm
         // 

@@ -51,7 +51,8 @@ public partial class SettingsForm : LocalizedForm
         tbToggleSoundHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleSoundHotkey"));
         tbToggleCameraHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleCameraHotkey"));
 
-        chkSupportMSTeams.DataBindings.Add(new Binding("Checked", Settings.Instance, "SupportMSTeams"));
+        // Updates on click, so closing right away still asks to save the change.
+        chkSupportMSTeams.DataBindings.Add(new Binding("Checked", Settings.Instance, nameof(Settings.SupportMSTeams), false, DataSourceUpdateMode.OnPropertyChanged));
 
         cbLanguages.DataBindings.Add(new Binding("SelectedValue", Settings.Instance, "Language"));
 
@@ -186,14 +187,6 @@ public partial class SettingsForm : LocalizedForm
         Settings.Instance.SetSettingsChanged(false);
     }
 
-
-    private void chkSupportMSTeams_CheckedChanged(object sender, EventArgs e)
-    {
-        if (((CheckBox)sender).Checked != Settings.Instance.SupportMSTeams)
-        {
-            Settings.Instance.SetSettingsChanged(true);
-        }
-    }
 
     private void dgVHandlers_CurrentCellDirtyStateChanged(object? sender, EventArgs e)
     {
