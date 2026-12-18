@@ -155,9 +155,9 @@ public class WindowHandlerManager
                         break;
                     case WindowCompareTemplate.EndsWith:
                         if (!windowHandler.useParentWindowClass)
-                            windows = windows.Where(x => x.windowCaption.ToLower().EndsWith(parentTitle)).ToList();
+                            windows = windows.Where(x => x.windowParent is { } parent && parent.windowCaption.ToLower().EndsWith(parentTitle)).ToList();
                         else
-                            windows = windows.Where(x => x.windowCaption.ToLower().EndsWith(parentTitle) && x.windowParent is { } parent && parent.windowClass.ToLower().Equals(parentClass)).ToList();
+                            windows = windows.Where(x => x.windowParent is { } parent && parent.windowCaption.ToLower().EndsWith(parentTitle) && parent.windowClass.ToLower().Equals(parentClass)).ToList();
                         break;
                     case WindowCompareTemplate.Contains:
                         if (!windowHandler.useParentWindowClass)
@@ -235,7 +235,7 @@ public class WindowHandlerManager
 
                 if (!handler.changePosition && !handler.changeSize)
                 {
-                    return;
+                    continue;
                 }
                 else if (handler.changePosition && !handler.changeSize)
                 {

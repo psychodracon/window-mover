@@ -162,7 +162,13 @@ public partial class WindowHandlerForm : LocalizedForm
         nint Window = WinApiWrapper.WindowFromPoint(point);
         if (Window == nint.Zero)
             return nint.Zero;
-        return Window;
+
+        // WindowFromPoint returns the deepest child under the cursor, such as the render surface of a
+        // WebView2, Electron or CEF app. Rules are matched against top-level windows only, so pick the
+        // top-level window that contains it. Hold Ctrl to pick a child window instead.
+        const uint GA_ROOT = 2;
+        nint root = WinApiWrapper.GetAncestor(Window, GA_ROOT);
+        return root == nint.Zero ? Window : root;
     }
 
     private nint ChildWindowFromPoint(WinApiWrapper.POINT point)

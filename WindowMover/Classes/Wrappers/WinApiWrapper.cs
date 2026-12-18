@@ -84,6 +84,10 @@ public static partial class WinApiWrapper
     [LibraryImport("user32.dll")]
     public static partial nint GetParent(nint hWnd);
 
+    // gaFlags: 1 = GA_PARENT, 2 = GA_ROOT, 3 = GA_ROOTOWNER.
+    [LibraryImport("user32.dll")]
+    public static partial nint GetAncestor(nint hWnd, uint gaFlags);
+
     [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     public static partial int GetWindowText(nint hWnd, [Out] char[] lpString, int nMaxCount);
 
