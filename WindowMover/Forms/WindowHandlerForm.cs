@@ -1,18 +1,16 @@
 ﻿using System.ComponentModel;
 using WindowMover.Classes;
-using WinApiEnums = WindowMover.Classes.Wrappers.Enums;
 
 namespace WindowMover.Forms;
 
 using Classes.Managers;
 using Classes.Wrappers;
-using System.Runtime.InteropServices;
 using WindowMover.Localization;
 
 public partial class WindowHandlerForm : LocalizedForm
 {
     public EditorMode editorMode;
-    private WindowManager windowManager;
+    private Desktop desktop;
     private HotkeyRegistrator hotkeyRegistrator;
     private HotkeyManager hotkeyManager;
 
@@ -23,20 +21,11 @@ public partial class WindowHandlerForm : LocalizedForm
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
 
-    public enum GetSystem_Metrics : int
-    {
-        SM_CXBORDER = 5,
-        SM_CXFULLSCREEN = 16,
-        SM_CYFULLSCREEN = 17
-    }
-    [LibraryImport("user32.dll")]
-    public static partial int GetSystemMetrics(int smIndex);
-
     private nint LastWindow = nint.Zero;
 
-    public WindowHandlerForm(WindowManager windowManager, HotkeyManager hotkeyManager, EditorMode editorMode, WindowHandler? item = null)
+    public WindowHandlerForm(Desktop desktop, HotkeyManager hotkeyManager, EditorMode editorMode, WindowHandler? item = null)
     {
-        this.windowManager = windowManager;
+        this.desktop = desktop;
         this.hotkeyManager = hotkeyManager;
 
         this.editorMode = editorMode;
@@ -133,132 +122,52 @@ public partial class WindowHandlerForm : LocalizedForm
         this.Close();
     }
 
-    private void ShowInvertRectTracker(nint window)
+    private void ShowInvertRectTracker(nint hWnd)
     {
-        if (window != nint.Zero)
-        {
-            Rectangle WindowRect = windowManager.GetWindowRect(window);
-            nint dc = WinApiWrapper.GetWindowDC(window);
+        if (hWnd == nint.Zero || desktop.Describe(hWnd) is not { } window)
+            return;
 
-            GdiApiWrapper.SetROP2(dc, (int)GdiApiWrapper.RopMode.R2_NOT);
+        const int SM_CXBORDER = 5;
+        nint dc = WinApiWrapper.GetWindowDC(hWnd);
 
-            Color color = Color.FromArgb(0, 255, 0);
-            nint Pen = GdiApiWrapper.CreatePen((int)GdiApiWrapper.PenStyles.PS_INSIDEFRAME, 3 * GetSystemMetrics((int)GetSystem_Metrics.SM_CXBORDER), (uint)color.ToArgb());
+        GdiApiWrapper.SetROP2(dc, (int)GdiApiWrapper.RopMode.R2_NOT);
 
-            nint OldPen = GdiApiWrapper.SelectObject(dc, Pen);
-            nint OldBrush = GdiApiWrapper.SelectObject(dc, GdiApiWrapper.GetStockObject((int)GdiApiWrapper.StockObjects.NULL_BRUSH));
-            GdiApiWrapper.Rectangle(dc, 0, 0, WindowRect.Width, WindowRect.Height);
+        Color color = Color.FromArgb(0, 255, 0);
+        nint Pen = GdiApiWrapper.CreatePen((int)GdiApiWrapper.PenStyles.PS_INSIDEFRAME, 3 * WinApiWrapper.GetSystemMetrics(SM_CXBORDER), (uint)color.ToArgb());
 
-            GdiApiWrapper.SelectObject(dc, OldBrush);
-            GdiApiWrapper.SelectObject(dc, OldPen);
+        nint OldPen = GdiApiWrapper.SelectObject(dc, Pen);
+        nint OldBrush = GdiApiWrapper.SelectObject(dc, GdiApiWrapper.GetStockObject((int)GdiApiWrapper.StockObjects.NULL_BRUSH));
+        GdiApiWrapper.Rectangle(dc, 0, 0, window.Bounds.Width, window.Bounds.Height);
 
-            WinApiWrapper.ReleaseDC(window, dc);
-            GdiApiWrapper.DeleteObject(Pen);
-        }
+        GdiApiWrapper.SelectObject(dc, OldBrush);
+        GdiApiWrapper.SelectObject(dc, OldPen);
+
+        WinApiWrapper.ReleaseDC(hWnd, dc);
+        GdiApiWrapper.DeleteObject(Pen);
     }
 
-    private nint WindowFromPoint(Point point)
+    private void DisplayWindowInfo(nint hWnd)
     {
-        nint Window = WinApiWrapper.WindowFromPoint(point);
-        if (Window == nint.Zero)
-            return nint.Zero;
+        if (hWnd == nint.Zero || desktop.Describe(hWnd) is not { } window)
+            return;
 
-        // WindowFromPoint returns the deepest child under the cursor, such as the render surface of a
-        // WebView2, Electron or CEF app. Rules are matched against top-level windows only, so pick the
-        // top-level window that contains it. Hold Ctrl to pick a child window instead.
-        const uint GA_ROOT = 2;
-        nint root = WinApiWrapper.GetAncestor(Window, GA_ROOT);
-        return root == nint.Zero ? Window : root;
-    }
+        tbWindowTitle.Text = item.windowTitle = window.Caption;
+        tbWindowClass.Text = item.windowClass = window.Class;
+        tbProcessName.Text = item.processName = window.ProcessPath;
 
-    private nint ChildWindowFromPoint(WinApiWrapper.POINT point)
-    {
-        nint WindowParent = WinApiWrapper.WindowFromPoint(point);
-        if (WindowParent == nint.Zero)
-            return nint.Zero;
+        item.positionX = window.Bounds.X;
+        item.positionY = window.Bounds.Y;
+        item.sizeX = window.Bounds.Width;
+        item.sizeY = window.Bounds.Height;
 
-        if (WinApiWrapper.ScreenToClient(WindowParent, ref point) == false)
-            throw new Exception("ScreenToClient failed");
+        tbPositionX.Text = item.positionX.ToString();
+        tbPositionY.Text = item.positionY.ToString();
+        tbSizeX.Text = item.sizeX.ToString();
+        tbSizeY.Text = item.sizeY.ToString();
 
-        nint WindowChild = WinApiWrapper.ChildWindowFromPointEx(WindowParent, point, 0);
-        if (WindowChild == nint.Zero)
-            return WindowParent;
-
-        if (WinApiWrapper.ClientToScreen(WindowParent, ref point) == false)
-            throw new Exception("ClientToScreen failed");
-
-        if (WinApiWrapper.IsChild(WinApiWrapper.GetParent(WindowChild), WindowChild) == false)
-            return WindowChild;
-
-        List<nint> WindowList = new List<nint>();
-        while (WindowChild != nint.Zero)
-        {
-            Rectangle rect = windowManager.GetWindowRect(WindowChild);
-            if (rect.Contains(point))
-                WindowList.Add(WindowChild);
-            WindowChild = WinApiWrapper.GetWindow(WindowChild, (uint)WinApiEnums.Cmd.GW_nintNEXT);
-        }
-
-        int MinPixel = GetSystemMetrics((int)GetSystem_Metrics.SM_CXFULLSCREEN) * GetSystemMetrics((int)GetSystem_Metrics.SM_CYFULLSCREEN);
-        for (int i = 0; i < WindowList.Count; ++i)
-        {
-            Rectangle rect = windowManager.GetWindowRect(WindowList[i]);
-            int ChildPixel = rect.Width * rect.Height;
-            if (ChildPixel < MinPixel)
-            {
-                MinPixel = ChildPixel;
-                WindowChild = WindowList[i];
-            }
-        }
-        return WindowChild;
-    }
-
-    private void DisplayWindowInfo(nint window)
-    {
-        if (window != nint.Zero)
-        {
-            tbWindowTitle.Text = windowManager.GetCaptionOfWindow(window);
-            tbWindowClass.Text = windowManager.GetClassNameOfWindow(window);
-            tbProcessName.Text = windowManager.GetProcessPathOfWindow(window);
-
-            item.windowTitle = windowManager.GetCaptionOfWindow(window);
-            item.windowClass = windowManager.GetClassNameOfWindow(window);
-            item.processName = windowManager.GetProcessPathOfWindow(window);
-
-            Rectangle rectangle = windowManager.GetWindowRect(window);
-
-            tbPositionX.Text = rectangle.X.ToString();
-            tbPositionY.Text = rectangle.Y.ToString();
-            tbSizeX.Text = rectangle.Width.ToString();
-            tbSizeY.Text = rectangle.Height.ToString();
-
-            item.positionX = rectangle.X;
-            item.positionY = rectangle.Y;
-            item.sizeX = rectangle.Width;
-            item.sizeY = rectangle.Height;
-
-            nint nintParent = WinApiWrapper.GetParent(window);
-            if (nintParent.ToInt64() > 0)
-            {
-                tbParentWindowTitle.Text = windowManager.GetCaptionOfWindow(nintParent);
-                tbParentWindowClass.Text = windowManager.GetClassNameOfWindow(nintParent);
-                tbParentProcessName.Text = windowManager.GetProcessPathOfWindow(nintParent);
-
-                item.parentWindowTitle = windowManager.GetCaptionOfWindow(nintParent);
-                item.parentWindowClass = windowManager.GetClassNameOfWindow(nintParent);
-                item.parentProcessName = windowManager.GetProcessPathOfWindow(nintParent);
-            }
-            else
-            {
-                tbParentWindowTitle.Text = "";
-                tbParentWindowClass.Text = "";
-                tbParentProcessName.Text = "";
-
-                item.parentWindowTitle = "";
-                item.parentWindowClass = "";
-                item.parentProcessName = "";
-            }
-        }
+        tbParentWindowTitle.Text = item.parentWindowTitle = window.Parent?.Caption ?? "";
+        tbParentWindowClass.Text = item.parentWindowClass = window.Parent?.Class ?? "";
+        tbParentProcessName.Text = item.parentProcessName = window.Parent?.ProcessPath ?? "";
     }
 
     private void pictureBox_MouseDown(object? sender, System.Windows.Forms.MouseEventArgs e)
@@ -273,15 +182,8 @@ public partial class WindowHandlerForm : LocalizedForm
     {
         if (Cursor != Cursors.Default)
         {
-            nint FoundWindow = nint.Zero;
-            if (ModifierKeys.HasFlag(Keys.Control))
-            {
-                FoundWindow = ChildWindowFromPoint(Cursor.Position);
-            }
-            else
-            {
-                FoundWindow = WindowFromPoint(Cursor.Position);
-            }
+            // Hold Ctrl to pick a child window instead of the top-level window.
+            nint FoundWindow = desktop.WindowAt(Cursor.Position, deepest: ModifierKeys.HasFlag(Keys.Control));
 
             if (Control.FromHandle(FoundWindow) == null)
             {

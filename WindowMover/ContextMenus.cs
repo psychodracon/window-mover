@@ -12,7 +12,7 @@ using WindowMover.TaskDialogs;
 
 class ContextMenus
 {
-    private WindowManager windowManager;
+    private Desktop desktop;
     private WindowHandlerManager windowHandlerManager;
     private TimerManager timerManager;
     private HotkeyManager hotkeyManager;
@@ -24,9 +24,9 @@ class ContextMenus
 
     bool isPositioningChecked = true;
 
-    public ContextMenus(WindowManager windowManager, WindowHandlerManager windowHandlerManager, TimerManager timerManager, HotkeyManager hotkeyManager)
+    public ContextMenus(Desktop desktop, WindowHandlerManager windowHandlerManager, TimerManager timerManager, HotkeyManager hotkeyManager)
     {
-        this.windowManager = windowManager;
+        this.desktop = desktop;
         this.windowHandlerManager = windowHandlerManager;
         this.timerManager = timerManager;
         this.hotkeyManager = hotkeyManager;
@@ -143,7 +143,7 @@ class ContextMenus
         SetMenuItemsEnabled(false);
         try
         {
-            using (settingsForm = new Forms.SettingsForm(windowManager, windowHandlerManager, hotkeyManager))
+            using (settingsForm = new Forms.SettingsForm(desktop, windowHandlerManager, hotkeyManager))
             {
                 settingsForm.ShowDialog();
             }

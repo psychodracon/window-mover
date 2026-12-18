@@ -8,15 +8,15 @@ namespace WindowMover.Forms;
 
 public partial class SettingsForm : LocalizedForm
 {
-    private WindowManager windowManager;
+    private Desktop desktop;
     private WindowHandlerManager windowHandlerManager;
     private HotkeyRegistrator hotkeyRegistrator;
     private HotkeyManager hotkeyManager;
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
-    public SettingsForm(WindowManager windowManager, WindowHandlerManager windowHandlerManager, HotkeyManager hotkeyManager)
+    public SettingsForm(Desktop desktop, WindowHandlerManager windowHandlerManager, HotkeyManager hotkeyManager)
     {
-        this.windowManager = windowManager;
+        this.desktop = desktop;
         this.windowHandlerManager = windowHandlerManager;
         this.hotkeyManager = hotkeyManager;
 
@@ -77,7 +77,7 @@ public partial class SettingsForm : LocalizedForm
 
     private void btnAdd_Click(object sender, EventArgs e)
     {
-        WindowHandlerForm form = new Forms.WindowHandlerForm(windowManager, hotkeyManager, EditorMode.New);
+        WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, hotkeyManager, EditorMode.New);
         DialogResult result = form.ShowDialog();
         if (result == DialogResult.OK)
         {
@@ -97,7 +97,7 @@ public partial class SettingsForm : LocalizedForm
     {
         if (dgVHandlers.CurrentRow?.DataBoundItem is WindowHandler handler)
         {
-            WindowHandlerForm form = new Forms.WindowHandlerForm(windowManager, hotkeyManager, Classes.EditorMode.Edit, handler);
+            WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, hotkeyManager, Classes.EditorMode.Edit, handler);
             DialogResult result = form.ShowDialog();
             if (result == DialogResult.OK)
             {
@@ -138,7 +138,7 @@ public partial class SettingsForm : LocalizedForm
 
     private void btnSetPosition_Click(object sender, EventArgs e)
     {
-        windowHandlerManager.SetPositions(windowManager);
+        windowHandlerManager.SetPositions(desktop);
     }
 
     private void SettingsForm_FormClosing(object sender, FormClosingEventArgs e)

@@ -41,20 +41,17 @@ static partial class Program
         JsonStringLocalizer.Instance.LoadTranslations(Settings.Instance.Language);
 
         HotkeyManager hotkeyManager = new HotkeyManager();
-        WindowManager windowManager = new WindowManager();
+        Desktop desktop = new Desktop();
         WindowHandlerManager windowHandlerManager = new WindowHandlerManager();
-        AutomationManager automationManager = new AutomationManager(windowManager, windowHandlerManager);
         AutomationClient automationClient = new AutomationClient();
-        TimerManager timerManager = new TimerManager(windowManager, windowHandlerManager);
+        TimerManager timerManager = new TimerManager(desktop, windowHandlerManager);
 
         int hotkeyBusy = 0;
 
-        // INFO: Disabled keyboard hook
-        //automationManager.SubscribeToEvents();
         hotkeyManager.RegisterHotKeys();
         HotkeyHandler.HotkeyPressed += HotkeyHandler_HotkeyPressed;
 
-        using (ProcessIcon processIcon = new ProcessIcon(windowManager, windowHandlerManager, timerManager, hotkeyManager))
+        using (ProcessIcon processIcon = new ProcessIcon(desktop, windowHandlerManager, timerManager, hotkeyManager))
         {
             if (args.Length > 0 && args[0] != null && args[0] == "debug")
                 AllocConsole();
@@ -157,13 +154,13 @@ static partial class Program
 
             if (hotkeyReleased)
             {
-                nint foregroundWindow = WinApiWrapper.GetForegroundWindow();
+                nint foregroundWindow = desktop.GetForegroundWindow();
 
-                List<Window> windows = windowManager.GetAllOpenedWindows();
+                IReadOnlyList<Window> windows = desktop.Snapshot();
 
                 if (Settings.Instance.SupportMSTeams)
                 {
-                    List<Window> msTeamsWindows = windows.Where(x => x.processName.Contains("ms-teams.exe")).ToList();
+                    List<Window> msTeamsWindows = windows.Where(x => x.ProcessPath.Contains("ms-teams.exe", StringComparison.OrdinalIgnoreCase)).ToList();
 
                     bool actionInvoked = false;
                     foreach (Window window in msTeamsWindows)
@@ -172,10 +169,10 @@ static partial class Program
                         switch (hotkeyType)
                         {
                             case HotkeyType.ToggleMute:
-                                actionInvoked = automationClient.Invoke(window.windowHandle, "microphone-button");
+                                actionInvoked = automationClient.Invoke(window.Handle, "microphone-button");
                                 break;
                             case HotkeyType.ToggleCamera:
-                                actionInvoked = automationClient.Invoke(window.windowHandle, "video-button");
+                                actionInvoked = automationClient.Invoke(window.Handle, "video-button");
                                 break;
                             default:
                                 break;
@@ -183,7 +180,7 @@ static partial class Program
 
                         if (actionInvoked)
                         {
-                            WinApiWrapper.SetForegroundWindow(foregroundWindow);
+                            desktop.Activate(foregroundWindow);
                             break;
                         }
                     }
@@ -191,12 +188,10 @@ static partial class Program
 
                 foreach (WindowHandler handler in windowHandlerManager.GetWindowHandlers().Where(x => x.handlerActive && (x.toggleMute || x.toggleSound || x.toggleCamera)))
                 {
-                    List<Window> matchingWindows = windowHandlerManager.GetWindowByWindowHandler(handler, windows);
-                    if (matchingWindows.Count > 0)
+                    Window? window = RuleMatcher.FindMatches(handler, windows).FirstOrDefault();
+                    if (window != null)
                     {
-                        //Window window = matchingWindows.Where(x => !x.windowText.Contains("Native Error")).FirstOrDefault();
-                        Window window = matchingWindows.First();
-                        Console.WriteLine("Found window: {0}", window.windowCaption);
+                        Console.WriteLine("Found window: {0}", window.Caption);
 
                         bool hotkeyIsGlobal = false;
                         if (hotkeyType == HotkeyType.ToggleMute && handler.toggleMuteIsGlobal
@@ -210,13 +205,13 @@ static partial class Program
                         if (keyStroke != String.Empty)
                         {
                             if (!hotkeyIsGlobal)
-                                WinApiWrapper.SetForegroundWindow(window.windowHandle);
+                                desktop.Activate(window.Handle);
 
                             SendKeys.SendWait(keyStroke);
                             SendKeys.Flush();
 
                             if (!hotkeyIsGlobal)
-                                WinApiWrapper.SetForegroundWindow(foregroundWindow);
+                                desktop.Activate(foregroundWindow);
                         }
                     }
                 }
@@ -229,4 +224,4 @@ static partial class Program
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AllocConsole();
-}
+}

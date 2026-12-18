@@ -8,3 +8,5 @@
 /WindowMover.UIAutomation.Library/obj
 /WindowMover.UIAutomation.Library/publish
 *.user
+/WindowMover.Tests/bin
+/WindowMover.Tests/obj

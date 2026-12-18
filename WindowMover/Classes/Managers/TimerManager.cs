@@ -5,13 +5,13 @@ namespace WindowMover.Classes.Managers;
 public class TimerManager
 {
     private System.Windows.Forms.Timer setWindowPositionTimer = new System.Windows.Forms.Timer();
-    private WindowManager windowManager;
+    private Desktop desktop;
     private WindowHandlerManager windowHandlerManager;
 
     BackgroundWorker worker = new BackgroundWorker();
-    public TimerManager(WindowManager windowManager, WindowHandlerManager windowHandlerManager)
+    public TimerManager(Desktop desktop, WindowHandlerManager windowHandlerManager)
     {
-        this.windowManager = windowManager;
+        this.desktop = desktop;
         this.windowHandlerManager = windowHandlerManager;
 
         worker.DoWork += new DoWorkEventHandler(SetWindowPostionTimer_DoWork);
@@ -54,8 +54,7 @@ public class TimerManager
     {
         try
         {
-            windowManager.GetAllProcesses();
-            windowHandlerManager.SetPositions(windowManager);
+            windowHandlerManager.SetPositions(desktop);
         }
         catch (Exception exp)
         {

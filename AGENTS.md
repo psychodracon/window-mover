@@ -1,16 +1,19 @@
 # window-mover
 
 Windows tray app that moves, resizes and restyles windows by rules whenever they appear. C# WinForms,
-Windows-only. Features and installation are in [README.md](README.md).
+Windows-only. Features and installation are in [README.md](README.md). Domain terms
+(Rule, Criterion, Snapshot) are defined in [GLOSSARY.md](GLOSSARY.md).
 
 ## Commands
 
 ```sh
 dotnet build WindowMover.slnx --no-incremental
+dotnet test --no-build
 ```
 
 Warnings are errors, and incremental builds can wrongly report no warnings. Off Windows, add
-`-p:EnableWindowsTargeting=true`; CI on `windows-latest` is the reference build. There are no tests.
+`-p:EnableWindowsTargeting=true`; CI on `windows-latest` is the reference build.
+Tests (xUnit v3, `WindowMover.Tests`) cover the Win32-free modules such as `RuleMatcher`.
 
 ## Conventions
 
