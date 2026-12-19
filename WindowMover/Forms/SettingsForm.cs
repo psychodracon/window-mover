@@ -41,6 +41,8 @@ public partial class SettingsForm : LocalizedForm
         dgVHandlers.MouseMove += dgVHandlers_MouseMove;
         dgVHandlers.DragOver += dgVHandlers_DragOver;
         dgVHandlers.DragDrop += dgVHandlers_DragDrop;
+        dgVHandlers.DragLeave += dgVHandlers_DragLeave;
+        dgVHandlers.CellFormatting += dgVHandlers_CellFormatting;
         dgVHandlers.MultiSelect = false;
         dgVHandlers.AutoGenerateColumns = false;
         dgVHandlers.AllowUserToAddRows = false;
@@ -216,9 +218,12 @@ public partial class SettingsForm : LocalizedForm
         lblSetPositionsMs.Enabled = chkPeriodicPositioning.Checked;
     }
 
-    // Dragging a row reorders the rules; when several match a window, later rules win.
+    // Dragging a row reorders the rules; when several match a window, later rules win. While dragging,
+    // the row itself moves through the list, faded, so it shows where it will land.
     private Rectangle dragStartArea = Rectangle.Empty;
-    private int dragRowIndex = -1;
+    private int dragStartIndex = -1;
+    private int dragIndex = -1;
+    private Rule? draggedRule;
 
     private void dgVHandlers_MouseDown(object? sender, MouseEventArgs e)
     {
@@ -229,7 +234,7 @@ public partial class SettingsForm : LocalizedForm
             return;
         }
 
-        dragRowIndex = hit.RowIndex;
+        dragStartIndex = hit.RowIndex;
         Size dragSize = SystemInformation.DragSize;
         dragStartArea = new Rectangle(new Point(e.X - dragSize.Width / 2, e.Y - dragSize.Height / 2), dragSize);
     }
@@ -240,31 +245,69 @@ public partial class SettingsForm : LocalizedForm
             return;
 
         dragStartArea = Rectangle.Empty;
-        dgVHandlers.DoDragDrop(dragRowIndex, DragDropEffects.Move);
+        dgVHandlers.EndEdit();
+        draggedRule = ruleList.Rules[dragStartIndex];
+        dragIndex = dragStartIndex;
+        dgVHandlers.Invalidate();
+
+        DragDropEffects result = dgVHandlers.DoDragDrop(draggedRule.Name, DragDropEffects.Move);
+
+        if (result == DragDropEffects.Move)
+            ruleList.Save();
+        else
+            MoveDraggedRow(dragStartIndex);
+        dgVHandlers.CurrentCell = dgVHandlers.Rows[dragIndex].Cells[clName.Index];
+        draggedRule = null;
+        dgVHandlers.Invalidate();
     }
 
     private void dgVHandlers_DragOver(object? sender, DragEventArgs e)
     {
-        e.Effect = e.Data?.GetDataPresent(typeof(int)) == true ? DragDropEffects.Move : DragDropEffects.None;
+        // Set only while this list drags one of its rows.
+        if (draggedRule == null)
+        {
+            e.Effect = DragDropEffects.None;
+            return;
+        }
+
+        e.Effect = DragDropEffects.Move;
+        Point point = dgVHandlers.PointToClient(new Point(e.X, e.Y));
+        int target = dgVHandlers.HitTest(point.X, point.Y).RowIndex;
+        // On the column headers, or below the last row.
+        if (target < 0)
+            target = point.Y < dgVHandlers.ColumnHeadersHeight ? 0 : ruleList.Rules.Count - 1;
+        MoveDraggedRow(target);
+    }
+
+    private void dgVHandlers_DragLeave(object? sender, EventArgs e)
+    {
+        // Dropping outside the list cancels: show the row back where it was meanwhile.
+        if (draggedRule != null)
+            MoveDraggedRow(dragStartIndex);
     }
 
     private void dgVHandlers_DragDrop(object? sender, DragEventArgs e)
     {
-        if (e.Data?.GetData(typeof(int)) is not int from)
+        e.Effect = draggedRule != null ? DragDropEffects.Move : DragDropEffects.None;
+    }
+
+    private void MoveDraggedRow(int target)
+    {
+        if (target == dragIndex)
             return;
 
-        Point point = dgVHandlers.PointToClient(new Point(e.X, e.Y));
-        int to = dgVHandlers.HitTest(point.X, point.Y).RowIndex;
-        // On the column headers, or below the last row.
-        if (to < 0)
-            to = point.Y < dgVHandlers.ColumnHeadersHeight ? 0 : ruleList.Rules.Count - 1;
-        if (to == from)
+        ruleList.Move(dragIndex, target);
+        dragIndex = target;
+        dgVHandlers.ClearSelection();
+    }
+
+    private void dgVHandlers_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    {
+        if (draggedRule == null || e.RowIndex < 0 || dgVHandlers.Rows[e.RowIndex].DataBoundItem != draggedRule || e.CellStyle == null)
             return;
 
-        dgVHandlers.EndEdit();
-        ruleList.Move(from, to);
-        ruleList.Save();
-        dgVHandlers.CurrentCell = dgVHandlers.Rows[to].Cells[clName.Index];
+        e.CellStyle.BackColor = e.CellStyle.SelectionBackColor = SystemColors.ControlLight;
+        e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = SystemColors.GrayText;
     }
 
     private void cbLanguages_SelectedValueChanged(object? sender, EventArgs e)
