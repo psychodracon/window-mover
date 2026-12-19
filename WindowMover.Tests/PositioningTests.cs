@@ -238,6 +238,20 @@ public class PositioningTests
     }
 
     [Fact]
+    public void Window_that_hides_and_shows_again_between_passes_gets_its_rules_again()
+    {
+        // Closing an app to the tray hides its window; reopening shows the same window, often where the
+        // app last had it. No pass runs while it is hidden, so only the show tells the window apart.
+        Positioning positioning = new Positioning();
+        Rule rule = MoveRule("Steam", 100, 50, 800, 600);
+        positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+
+        positioning.Forget(1);
+
+        Assert.Single(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once));
+    }
+
+    [Fact]
     public void Reset_makes_every_rule_apply_once_again()
     {
         Positioning positioning = new Positioning();

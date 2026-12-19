@@ -24,8 +24,8 @@ public enum PassKind
 /// </summary>
 /// <remarks>
 /// Remembers which rules each window has had and which windows it made always-on-top, so it is not
-/// thread-safe: run one pass at a time. A window that leaves the snapshot (closed or hidden) is
-/// forgotten, so it counts as new when it shows again.
+/// thread-safe: run one pass at a time. A window is forgotten when it leaves the snapshot (closed or
+/// hidden) and when <see cref="Forget"/> is called, so it counts as new when it shows again.
 /// </remarks>
 public sealed class Positioning
 {
@@ -54,7 +54,7 @@ public sealed class Positioning
             .Where(rule => rule.Active)
             .Select(rule => (rule, Fingerprint(rule)))
             .ToList();
-        Forget(snapshot, activeRules.Select(entry => entry.Fingerprint).ToHashSet());
+        Prune(snapshot, activeRules.Select(entry => entry.Fingerprint).ToHashSet());
 
         List<WindowChange> changes = new List<WindowChange>();
         foreach (Window window in snapshot)
@@ -100,6 +100,15 @@ public sealed class Positioning
         applied.Clear();
     }
 
+    /// <summary>
+    /// Forgets which rules a window has had, so the next pass applies them all again. Call it when the
+    /// window shows: an app reopened from the tray shows the same window, often where it last had it.
+    /// </summary>
+    public void Forget(nint handle)
+    {
+        applied.Remove(handle);
+    }
+
     /// <summary>Runs one positioning pass on the windows on screen.</summary>
     public void Apply(Desktop desktop, IEnumerable<Rule> rules, PassKind kind)
     {
@@ -130,7 +139,7 @@ public sealed class Positioning
         return window.Topmost ? false : null;
     }
 
-    private void Forget(IReadOnlyList<Window> snapshot, HashSet<string> activeFingerprints)
+    private void Prune(IReadOnlyList<Window> snapshot, HashSet<string> activeFingerprints)
     {
         HashSet<nint> onScreen = snapshot.Select(window => window.Handle).ToHashSet();
 

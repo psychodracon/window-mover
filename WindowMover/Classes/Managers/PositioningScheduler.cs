@@ -13,7 +13,7 @@ public sealed class PositioningScheduler : IDisposable
     private const int AppearDelay = 250;
     private const int DefaultInterval = 2500;
 
-    private sealed record Pass(List<Rule> Rules, PassKind Kind, bool Reset);
+    private sealed record Pass(List<Rule> Rules, PassKind Kind, bool Reset, List<nint> Shown);
 
     private readonly Desktop desktop;
     private readonly RuleList ruleList;
@@ -22,6 +22,9 @@ public sealed class PositioningScheduler : IDisposable
     private readonly System.Windows.Forms.Timer appearTimer = new System.Windows.Forms.Timer { Interval = AppearDelay };
     private readonly System.Windows.Forms.Timer periodicTimer = new System.Windows.Forms.Timer();
     private WindowEvents? windowEvents;
+
+    // Windows that showed since the last pass started: their rules apply again.
+    private readonly HashSet<nint> shownWindows = new HashSet<nint>();
 
     // A pass asked for while one runs; requests meanwhile merge into it.
     private PassKind? pendingKind;
@@ -57,7 +60,12 @@ public sealed class PositioningScheduler : IDisposable
         if (settings.Positioning && windowEvents == null)
         {
             windowEvents = new WindowEvents();
-            windowEvents.WindowAppeared += (_, _) => appearTimer.Start();
+            windowEvents.WindowAppeared += (_, e) =>
+            {
+                if (e.Shown)
+                    shownWindows.Add(e.Handle);
+                appearTimer.Start();
+            };
             Request(PassKind.Once, reset: true);
         }
         else if (!settings.Positioning && windowEvents != null)
@@ -65,6 +73,7 @@ public sealed class PositioningScheduler : IDisposable
             windowEvents.Dispose();
             windowEvents = null;
             appearTimer.Stop();
+            shownWindows.Clear();
         }
 
         periodicTimer.Interval = settings.TimerSetPositionTimeout > 0 ? settings.TimerSetPositionTimeout : DefaultInterval;
@@ -106,7 +115,8 @@ public sealed class PositioningScheduler : IDisposable
         }
 
         // Copied here, on the UI thread, so the pass never reads the list while Settings edits it.
-        worker.RunWorkerAsync(new Pass(ruleList.GetRules(), kind, reset));
+        worker.RunWorkerAsync(new Pass(ruleList.GetRules(), kind, reset, shownWindows.ToList()));
+        shownWindows.Clear();
     }
 
     private void Worker_DoWork(object? sender, DoWorkEventArgs e)
@@ -116,6 +126,8 @@ public sealed class PositioningScheduler : IDisposable
         {
             if (pass.Reset)
                 positioning.Reset();
+            foreach (nint handle in pass.Shown)
+                positioning.Forget(handle);
             positioning.Apply(desktop, pass.Rules, pass.Kind);
         }
         catch (Exception exception)

@@ -2,6 +2,10 @@ using System.Runtime.InteropServices;
 
 namespace WindowMover.Classes;
 
+/// <param name="Handle">The window.</param>
+/// <param name="Shown">True when it showed, false when its title changed.</param>
+public sealed record WindowAppearedEventArgs(nint Handle, bool Shown);
+
 /// <summary>
 /// Raises <see cref="WindowAppeared"/> when another app's top-level window shows or changes its title,
 /// the moments a window can start matching a rule.
@@ -24,7 +28,7 @@ public sealed class WindowEvents : IDisposable
 
     private readonly List<nint> hooks = new List<nint>();
 
-    public event EventHandler? WindowAppeared;
+    public event EventHandler<WindowAppearedEventArgs>? WindowAppeared;
 
     public unsafe WindowEvents()
     {
@@ -63,7 +67,7 @@ public sealed class WindowEvents : IDisposable
 
         try
         {
-            listening?.WindowAppeared?.Invoke(listening, EventArgs.Empty);
+            listening?.WindowAppeared?.Invoke(listening, new WindowAppearedEventArgs(hWnd, eventId == EVENT_OBJECT_SHOW));
         }
         catch (Exception exception)
         {
