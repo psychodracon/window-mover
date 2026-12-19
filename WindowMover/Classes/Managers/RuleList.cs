@@ -9,10 +9,17 @@ public class RuleList
     /// <summary>Bound to the rules grid in Settings; change it only on the UI thread.</summary>
     public BindingList<Rule> Rules { get; private set; } = new BindingList<Rule>();
 
-    private static string FilePath => Path.Combine(Helpers.GetSettingsPath(), "data.dat");
+    private readonly string filePath;
 
-    public RuleList()
+    /// <summary>The rules saved in <c>data.dat</c> in the settings folder.</summary>
+    public RuleList() : this(Path.Combine(Helpers.GetSettingsPath(), "data.dat"))
     {
+    }
+
+    /// <summary>The rules saved in the given file; loads it if it exists.</summary>
+    public RuleList(string filePath)
+    {
+        this.filePath = filePath;
         Load();
     }
 
@@ -41,6 +48,17 @@ public class RuleList
         Rules.Remove(rule);
     }
 
+    /// <summary>Moves a rule to another place in the list; later rules win when several match a window.</summary>
+    public void Move(int from, int to)
+    {
+        if (from == to || from < 0 || to < 0 || from >= Rules.Count || to >= Rules.Count)
+            return;
+
+        Rule rule = Rules[from];
+        Rules.RemoveAt(from);
+        Rules.Insert(to, rule);
+    }
+
     /// <summary>A copy of the rules, safe to read on another thread.</summary>
     public List<Rule> GetRules()
     {
@@ -49,18 +67,18 @@ public class RuleList
 
     public bool Save()
     {
-        Directory.CreateDirectory(Helpers.GetSettingsPath());
-        return Helpers.ByteArrayToFile(FilePath, RuleFile.Serialize(Rules));
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(filePath))!);
+        return Helpers.ByteArrayToFile(filePath, RuleFile.Serialize(Rules));
     }
 
     public bool Load()
     {
-        if (!Directory.Exists(Helpers.GetSettingsPath()))
+        if (!File.Exists(filePath))
             return true;
 
-        RuleFileV1.UpgradeFile(FilePath);
+        RuleFileV1.UpgradeFile(filePath);
 
-        byte[]? data = Helpers.FileToByteArray(FilePath);
+        byte[]? data = Helpers.FileToByteArray(filePath);
         if (data == null)
             return false;
 

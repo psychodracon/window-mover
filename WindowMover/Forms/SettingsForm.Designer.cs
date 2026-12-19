@@ -60,7 +60,7 @@ partial class SettingsForm
         gbTimers = new System.Windows.Forms.GroupBox();
         lblSetPositionsMs = new System.Windows.Forms.Label();
         nudSetPositions = new System.Windows.Forms.NumericUpDown();
-        lblSetPositions = new System.Windows.Forms.Label();
+        chkPeriodicPositioning = new System.Windows.Forms.CheckBox();
         gbOthers = new System.Windows.Forms.GroupBox();
         cbLanguages = new System.Windows.Forms.ComboBox();
         lblLanguage = new System.Windows.Forms.Label();
@@ -240,8 +240,8 @@ partial class SettingsForm
         tpHandlers.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
         tpHandlers.Size = new System.Drawing.Size(739, 468);
         tpHandlers.TabIndex = 0;
-        tpHandlers.Tag = "l10n:pages.handleList";
-        tpHandlers.Text = "Handle list";
+        tpHandlers.Tag = "l10n:pages.ruleList";
+        tpHandlers.Text = "Rule list";
         // 
         // tpOthers
         // 
@@ -435,7 +435,7 @@ partial class SettingsForm
         gbTimers.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
         gbTimers.Controls.Add(lblSetPositionsMs);
         gbTimers.Controls.Add(nudSetPositions);
-        gbTimers.Controls.Add(lblSetPositions);
+        gbTimers.Controls.Add(chkPeriodicPositioning);
         gbTimers.Dock = System.Windows.Forms.DockStyle.Top;
         gbTimers.Location = new System.Drawing.Point(4, 3);
         gbTimers.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
@@ -469,16 +469,17 @@ partial class SettingsForm
         nudSetPositions.TabIndex = 3;
         nudSetPositions.Value = new decimal(new int[] { 100, 0, 0, 0 });
         // 
-        // lblSetPositions
+        // chkPeriodicPositioning
         // 
-        lblSetPositions.AutoSize = true;
-        lblSetPositions.Location = new System.Drawing.Point(7, 22);
-        lblSetPositions.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-        lblSetPositions.Name = "lblSetPositions";
-        lblSetPositions.Size = new System.Drawing.Size(201, 15);
-        lblSetPositions.TabIndex = 1;
-        lblSetPositions.Tag = "l10n:labels.windowPositionRecovery";
-        lblSetPositions.Text = "Window position recovery frequency";
+        chkPeriodicPositioning.AutoSize = true;
+        chkPeriodicPositioning.Location = new System.Drawing.Point(10, 21);
+        chkPeriodicPositioning.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+        chkPeriodicPositioning.Name = "chkPeriodicPositioning";
+        chkPeriodicPositioning.Size = new System.Drawing.Size(227, 19);
+        chkPeriodicPositioning.TabIndex = 1;
+        chkPeriodicPositioning.Tag = "l10n:checkboxes.periodicPositioning";
+        chkPeriodicPositioning.Text = "Check positions periodically, every";
+        chkPeriodicPositioning.UseVisualStyleBackColor = true;
         // 
         // gbOthers
         // 
@@ -576,7 +577,7 @@ partial class SettingsForm
     private System.Windows.Forms.TableLayoutPanel tlpOthers;
     private System.Windows.Forms.GroupBox gbTimers;
     private System.Windows.Forms.NumericUpDown nudSetPositions;
-    private System.Windows.Forms.Label lblSetPositions;
+    private System.Windows.Forms.CheckBox chkPeriodicPositioning;
     private System.Windows.Forms.Label lblSetPositionsMs;
     private System.Windows.Forms.Button btnSaveSettings;
     private System.Windows.Forms.TableLayoutPanel tlpList;

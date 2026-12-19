@@ -40,16 +40,18 @@ static partial class Program
 
         Desktop desktop = new Desktop();
         RuleList ruleList = new RuleList();
-        TimerManager timerManager = new TimerManager(desktop, ruleList);
+        using PositioningScheduler scheduler = new PositioningScheduler(desktop, ruleList);
         using MeetingHotkeys meetingHotkeys = new MeetingHotkeys(desktop, ruleList, new AutomationClient());
         meetingHotkeys.Register(Settings.Instance);
 
-        using (ProcessIcon processIcon = new ProcessIcon(desktop, ruleList, timerManager, meetingHotkeys))
+        using (ProcessIcon processIcon = new ProcessIcon(desktop, ruleList, scheduler, meetingHotkeys))
         {
             if (args.Length > 0 && args[0] != null && args[0] == "debug")
                 AllocConsole();
 
             processIcon.Display();
+            // After the tray icon exists, so pass results come back on the UI thread.
+            scheduler.Configure(Settings.Instance);
             Application.Run();
         }
 

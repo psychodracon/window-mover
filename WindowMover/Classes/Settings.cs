@@ -26,6 +26,8 @@ public partial class Settings
     public int TimerFullscreenDetectionTimeout { get; set => SetField(ref field, value); } = 1500;
     public int TimerSetPositionTimeout { get; set => SetField(ref field, value); } = 2500;
     public bool Positioning { get; set => SetField(ref field, value); } = true;
+    /// <summary>Also puts windows back on a timer, every <see cref="TimerSetPositionTimeout"/> ms.</summary>
+    public bool PeriodicPositioning { get; set => SetField(ref field, value); }
     public Keys ToggleMuteHotkey { get; set => SetField(ref field, value); }
     public Keys ToggleSoundHotkey { get; set => SetField(ref field, value); }
     public Keys ToggleCameraHotkey { get; set => SetField(ref field, value); }

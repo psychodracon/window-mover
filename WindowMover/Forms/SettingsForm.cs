@@ -10,16 +10,16 @@ public partial class SettingsForm : LocalizedForm
 {
     private Desktop desktop;
     private RuleList ruleList;
-    private TimerManager timerManager;
+    private PositioningScheduler scheduler;
     private HotkeyRecorders hotkeyRecorders = new HotkeyRecorders();
     private MeetingHotkeys meetingHotkeys;
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
-    public SettingsForm(Desktop desktop, RuleList ruleList, TimerManager timerManager, MeetingHotkeys meetingHotkeys)
+    public SettingsForm(Desktop desktop, RuleList ruleList, PositioningScheduler scheduler, MeetingHotkeys meetingHotkeys)
     {
         this.desktop = desktop;
         this.ruleList = ruleList;
-        this.timerManager = timerManager;
+        this.scheduler = scheduler;
         this.meetingHotkeys = meetingHotkeys;
 
         InitializeComponent();
@@ -30,10 +30,17 @@ public partial class SettingsForm : LocalizedForm
 
 
         this.nudSetPositions.DataBindings.Add(new System.Windows.Forms.Binding("Value", Settings.Instance, "TimerSetPositionTimeout", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
+        chkPeriodicPositioning.DataBindings.Add(new Binding("Checked", Settings.Instance, nameof(Settings.PeriodicPositioning), false, DataSourceUpdateMode.OnPropertyChanged));
+        chkPeriodicPositioning.CheckedChanged += (_, _) => UpdateIntervalEnabled();
+        UpdateIntervalEnabled();
         this.Location = Settings.Instance.WindowSettingsLocation;
         this.Size = Settings.Instance.WindowSettingsSize;
 
-        dgVHandlers.AllowDrop = false;
+        dgVHandlers.AllowDrop = true;
+        dgVHandlers.MouseDown += dgVHandlers_MouseDown;
+        dgVHandlers.MouseMove += dgVHandlers_MouseMove;
+        dgVHandlers.DragOver += dgVHandlers_DragOver;
+        dgVHandlers.DragDrop += dgVHandlers_DragDrop;
         dgVHandlers.MultiSelect = false;
         dgVHandlers.AutoGenerateColumns = false;
         dgVHandlers.AllowUserToAddRows = false;
@@ -87,7 +94,7 @@ public partial class SettingsForm : LocalizedForm
         {
             if (ruleList.Contains(form.item.Name))
             {
-                InformationalDialog.Create(localizer.GetString("dialogs.handleExists.title", "Handle exists"), localizer.GetString("dialogs.handleExists.message", "Handle with given name already exists!"), localizer.GetString("dialogs.handleExists.okText", "OK"), this);
+                InformationalDialog.Create(localizer.GetString("dialogs.ruleExists.title", "Rule exists"), localizer.GetString("dialogs.ruleExists.message", "A rule with this name already exists!"), localizer.GetString("dialogs.ruleExists.okText", "OK"), this);
             }
             else
             {
@@ -118,9 +125,9 @@ public partial class SettingsForm : LocalizedForm
         if (dgVHandlers.CurrentRow == null)
             return;
 
-        QuestionDialog.Create(localizer.GetString("dialogs.handleDelete.title", "Handle deletion"), localizer.GetString("dialogs.handleDelete.message", "Are you sure you want to delete handle?"),
-            localizer.GetString("dialogs.handleDelete.yesText", "Delete"),
-            localizer.GetString("dialogs.handleDelete.noText", "Cancel"),
+        QuestionDialog.Create(localizer.GetString("dialogs.ruleDelete.title", "Rule deletion"), localizer.GetString("dialogs.ruleDelete.message", "Are you sure you want to delete this rule?"),
+            localizer.GetString("dialogs.ruleDelete.yesText", "Delete"),
+            localizer.GetString("dialogs.ruleDelete.noText", "Cancel"),
             () =>
             {
                 if (dgVHandlers.CurrentRow?.DataBoundItem is Rule rule)
@@ -142,7 +149,7 @@ public partial class SettingsForm : LocalizedForm
 
     private void btnSetPosition_Click(object sender, EventArgs e)
     {
-        timerManager.RunPassNow();
+        scheduler.ApplyAllNow();
     }
 
     private void SettingsForm_FormClosing(object sender, FormClosingEventArgs e)
@@ -201,6 +208,63 @@ public partial class SettingsForm : LocalizedForm
     private void dgVHandlers_CellValueChanged(object sender, DataGridViewCellEventArgs e)
     {
         ruleList.Save();
+    }
+
+    private void UpdateIntervalEnabled()
+    {
+        nudSetPositions.Enabled = chkPeriodicPositioning.Checked;
+        lblSetPositionsMs.Enabled = chkPeriodicPositioning.Checked;
+    }
+
+    // Dragging a row reorders the rules; when several match a window, later rules win.
+    private Rectangle dragStartArea = Rectangle.Empty;
+    private int dragRowIndex = -1;
+
+    private void dgVHandlers_MouseDown(object? sender, MouseEventArgs e)
+    {
+        DataGridView.HitTestInfo hit = dgVHandlers.HitTest(e.X, e.Y);
+        if (e.Button != MouseButtons.Left || hit.RowIndex < 0)
+        {
+            dragStartArea = Rectangle.Empty;
+            return;
+        }
+
+        dragRowIndex = hit.RowIndex;
+        Size dragSize = SystemInformation.DragSize;
+        dragStartArea = new Rectangle(new Point(e.X - dragSize.Width / 2, e.Y - dragSize.Height / 2), dragSize);
+    }
+
+    private void dgVHandlers_MouseMove(object? sender, MouseEventArgs e)
+    {
+        if (!e.Button.HasFlag(MouseButtons.Left) || dragStartArea == Rectangle.Empty || dragStartArea.Contains(e.X, e.Y))
+            return;
+
+        dragStartArea = Rectangle.Empty;
+        dgVHandlers.DoDragDrop(dragRowIndex, DragDropEffects.Move);
+    }
+
+    private void dgVHandlers_DragOver(object? sender, DragEventArgs e)
+    {
+        e.Effect = e.Data?.GetDataPresent(typeof(int)) == true ? DragDropEffects.Move : DragDropEffects.None;
+    }
+
+    private void dgVHandlers_DragDrop(object? sender, DragEventArgs e)
+    {
+        if (e.Data?.GetData(typeof(int)) is not int from)
+            return;
+
+        Point point = dgVHandlers.PointToClient(new Point(e.X, e.Y));
+        int to = dgVHandlers.HitTest(point.X, point.Y).RowIndex;
+        // On the column headers, or below the last row.
+        if (to < 0)
+            to = point.Y < dgVHandlers.ColumnHeadersHeight ? 0 : ruleList.Rules.Count - 1;
+        if (to == from)
+            return;
+
+        dgVHandlers.EndEdit();
+        ruleList.Move(from, to);
+        ruleList.Save();
+        dgVHandlers.CurrentCell = dgVHandlers.Rows[to].Cells[clName.Index];
     }
 
     private void cbLanguages_SelectedValueChanged(object? sender, EventArgs e)

@@ -78,10 +78,10 @@ public sealed class MeetingToggles
 }
 
 [Serializable]
-class RuleExistsException : Exception
+public sealed class RuleExistsException : Exception
 {
     public RuleExistsException(string ruleName)
-        : base(String.Format("Handle with name: {0}, already exists!", ruleName))
+        : base(String.Format("Rule with name: {0}, already exists!", ruleName))
     {
     }
 }

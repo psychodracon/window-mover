@@ -46,6 +46,15 @@ public static partial class WinApiWrapper
     [return: MarshalAs(UnmanagedType.Bool)]
     public static unsafe partial bool EnumWindows(delegate* unmanaged<nint, nint, int> lpEnumFunc, nint lParam);
 
+    // lpfnWinEventProc(hWinEventHook, event, hwnd, idObject, idChild, idEventThread, dwmsEventTime).
+    [LibraryImport("user32.dll")]
+    public static unsafe partial nint SetWinEventHook(uint eventMin, uint eventMax, nint hmodWinEventProc,
+        delegate* unmanaged<nint, uint, nint, int, int, uint, uint, void> lpfnWinEventProc, uint idProcess, uint idThread, uint dwFlags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnhookWinEvent(nint hWinEventHook);
+
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
 

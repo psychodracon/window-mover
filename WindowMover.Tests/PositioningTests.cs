@@ -33,9 +33,9 @@ public class PositioningTests
     {
         Window window = MakeWindow("Steam");
 
-        WindowChange change = Assert.Single(Positioning.Plan([MoveRule("Steam", 100, 50, 800, 600)], [window], 0));
+        WindowChange change = Assert.Single(Plan([MoveRule("Steam", 100, 50, 800, 600)], [window]));
 
-        Assert.Equal(new WindowChange(window, new Rectangle(100, 50, 800, 600), false, false), change);
+        Assert.Equal(new WindowChange(window, new Rectangle(100, 50, 800, 600), false, null), change);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class PositioningTests
         Rule sizeRule = MoveRule("Discord", 0, 0, 800, 600);
         sizeRule.Placement.ChangePosition = false;
 
-        IReadOnlyList<WindowChange> changes = Positioning.Plan([positionRule, sizeRule], [MakeWindow("Steam", 1), MakeWindow("Discord", 2)], 0);
+        IReadOnlyList<WindowChange> changes = Plan([positionRule, sizeRule], [MakeWindow("Steam", 1), MakeWindow("Discord", 2)]);
 
         Assert.Equal([new Rectangle(100, 50, 300, 200), new Rectangle(10, 20, 800, 600)], changes.Select(change => change.Bounds));
     }
@@ -54,7 +54,7 @@ public class PositioningTests
     [Fact]
     public void Window_already_in_place_gets_no_change()
     {
-        Assert.Empty(Positioning.Plan([MoveRule("Steam", 10, 20, 300, 200)], [MakeWindow("Steam")], 0));
+        Assert.Empty(Plan([MoveRule("Steam", 10, 20, 300, 200)], [MakeWindow("Steam")]));
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class PositioningTests
         Rule inactive = MoveRule("Steam", 100, 50, 800, 600);
         inactive.Active = false;
 
-        Assert.Empty(Positioning.Plan([inactive, MoveRule("Discord", 100, 50, 800, 600)], [MakeWindow("Steam")], 0));
+        Assert.Empty(Plan([inactive, MoveRule("Discord", 100, 50, 800, 600)], [MakeWindow("Steam")]));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class PositioningTests
         first.Placement.Borderless = true;
         Rule second = MoveRule("Steam", 200, 60, 900, 700);
 
-        WindowChange change = Assert.Single(Positioning.Plan([first, second], [MakeWindow("Steam")], 0));
+        WindowChange change = Assert.Single(Plan([first, second], [MakeWindow("Steam")]));
 
         Assert.Equal(new Rectangle(200, 60, 900, 700), change.Bounds);
         Assert.True(change.RemoveBorders);
@@ -85,9 +85,9 @@ public class PositioningTests
         Rule bordersOnly = Rule("Steam");
         bordersOnly.Placement.Borderless = true;
 
-        IReadOnlyList<WindowChange> changes = Positioning.Plan(
+        IReadOnlyList<WindowChange> changes = Plan(
             [bordersOnly, MoveRule("Discord", 100, 50, 800, 600)],
-            [MakeWindow("Steam", 1), MakeWindow("Discord", 2)], 0);
+            [MakeWindow("Steam", 1), MakeWindow("Discord", 2)]);
 
         Assert.Equal(2, changes.Count);
         Assert.Equal(new Rectangle(100, 50, 800, 600), changes[1].Bounds);
@@ -99,18 +99,158 @@ public class PositioningTests
         Rule rule = Rule("Steam");
         rule.Placement.Borderless = true;
 
-        Assert.True(Assert.Single(Positioning.Plan([rule], [MakeWindow("Steam")], 0)).RemoveBorders);
-        Assert.Empty(Positioning.Plan([rule], [MakeWindow("Steam", borderless: true)], 0));
+        Assert.True(Assert.Single(Plan([rule], [MakeWindow("Steam")])).RemoveBorders);
+        Assert.Empty(Plan([rule], [MakeWindow("Steam", borderless: true)]));
     }
 
     [Fact]
-    public void Always_on_top_applies_to_the_foreground_window_that_is_not_yet_topmost()
+    public void Always_on_top_is_set_on_any_matched_window_that_is_not_yet_topmost()
     {
         Rule rule = Rule("Steam");
         rule.Placement.AlwaysOnTop = true;
 
-        Assert.True(Assert.Single(Positioning.Plan([rule], [MakeWindow("Steam", handle: 7)], 7)).MakeTopmost);
-        Assert.Empty(Positioning.Plan([rule], [MakeWindow("Steam", handle: 7)], 8));
-        Assert.Empty(Positioning.Plan([rule], [MakeWindow("Steam", handle: 7, topmost: true)], 7));
+        Assert.True(Assert.Single(Plan([rule], [MakeWindow("Steam")])).Topmost);
+        Assert.Empty(Plan([rule], [MakeWindow("Steam", topmost: true)]));
+    }
+
+    [Fact]
+    public void Always_on_top_is_released_when_no_rule_asks_for_it_any_more()
+    {
+        Positioning positioning = new Positioning();
+        Rule rule = Rule("Steam");
+        rule.Placement.AlwaysOnTop = true;
+        positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+
+        rule.Placement.AlwaysOnTop = false;
+
+        WindowChange change = Assert.Single(positioning.Plan([rule], [MakeWindow("Steam", topmost: true)], PassKind.Once));
+        Assert.False(change.Topmost);
+        Assert.Empty(positioning.Plan([rule], [MakeWindow("Steam", topmost: true)], PassKind.Once));
+    }
+
+    [Fact]
+    public void Always_on_top_is_released_when_its_rule_is_switched_off_or_deleted()
+    {
+        Rule rule = Rule("Steam");
+        rule.Placement.AlwaysOnTop = true;
+
+        Positioning switchedOff = new Positioning();
+        switchedOff.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+        Rule inactive = Helpers.DeepCopy(rule);
+        inactive.Active = false;
+        Assert.False(Assert.Single(switchedOff.Plan([inactive], [MakeWindow("Steam", topmost: true)], PassKind.Once)).Topmost);
+
+        Positioning deleted = new Positioning();
+        deleted.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+        Assert.False(Assert.Single(deleted.Plan([], [MakeWindow("Steam", topmost: true)], PassKind.Once)).Topmost);
+    }
+
+    [Fact]
+    public void Windows_that_were_topmost_on_their_own_are_never_released()
+    {
+        Assert.Empty(new Positioning().Plan([Rule("Steam")], [MakeWindow("Steam", topmost: true)], PassKind.Enforce));
+    }
+
+    [Fact]
+    public void Once_pass_applies_a_rule_only_the_first_time_a_window_matches_it()
+    {
+        Positioning positioning = new Positioning();
+        Rule rule = MoveRule("Steam", 100, 50, 800, 600);
+
+        Assert.Single(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once));
+        // The user moved the window back: it stays where they put it.
+        Assert.Empty(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once));
+    }
+
+    [Fact]
+    public void Enforce_pass_puts_moved_windows_back()
+    {
+        Positioning positioning = new Positioning();
+        Rule rule = MoveRule("Steam", 100, 50, 800, 600);
+        positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+
+        Assert.Single(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Enforce));
+    }
+
+    [Fact]
+    public void Window_that_starts_matching_later_gets_the_rule_then()
+    {
+        Positioning positioning = new Positioning();
+        Rule rule = MoveRule("Steam", 100, 50, 800, 600);
+
+        Assert.Empty(positioning.Plan([rule], [MakeWindow("Loading...")], PassKind.Once));
+        Assert.Single(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once));
+    }
+
+    [Fact]
+    public void Edited_rule_applies_once_again_but_renaming_it_does_not()
+    {
+        Positioning positioning = new Positioning();
+        Rule rule = MoveRule("Steam", 100, 50, 800, 600);
+        positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+
+        rule.Name = "Renamed";
+        Assert.Empty(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once));
+
+        rule.Placement.X = 200;
+        Assert.Equal(new Rectangle(200, 50, 800, 600), Assert.Single(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once)).Bounds);
+    }
+
+    [Fact]
+    public void Rule_switched_off_and_on_again_applies_once_again()
+    {
+        Positioning positioning = new Positioning();
+        Rule rule = MoveRule("Steam", 100, 50, 800, 600);
+        positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+
+        rule.Active = false;
+        positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+        rule.Active = true;
+
+        Assert.Single(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once));
+    }
+
+    [Fact]
+    public void Once_pass_uses_only_the_rules_the_window_has_not_had()
+    {
+        Positioning positioning = new Positioning();
+        Rule moved = MoveRule("Steam", 100, 50, 800, 600);
+        positioning.Plan([moved], [MakeWindow("Steam")], PassKind.Once);
+
+        Rule borders = Rule("Steam");
+        borders.Placement.Borderless = true;
+        WindowChange change = Assert.Single(positioning.Plan([moved, borders], [MakeWindow("Steam")], PassKind.Once));
+
+        Assert.Null(change.Bounds);
+        Assert.True(change.RemoveBorders);
+    }
+
+    [Fact]
+    public void Window_that_closes_and_shows_again_counts_as_new()
+    {
+        Positioning positioning = new Positioning();
+        Rule rule = MoveRule("Steam", 100, 50, 800, 600);
+        positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+
+        positioning.Plan([rule], [], PassKind.Once);
+
+        Assert.Single(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once));
+    }
+
+    [Fact]
+    public void Reset_makes_every_rule_apply_once_again()
+    {
+        Positioning positioning = new Positioning();
+        Rule rule = MoveRule("Steam", 100, 50, 800, 600);
+        positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once);
+
+        positioning.Reset();
+
+        Assert.Single(positioning.Plan([rule], [MakeWindow("Steam")], PassKind.Once));
+    }
+
+    private static IReadOnlyList<WindowChange> Plan(IEnumerable<Rule> rules, IReadOnlyList<Window> snapshot)
+    {
+        return new Positioning().Plan(rules, snapshot, PassKind.Enforce);
     }
 }

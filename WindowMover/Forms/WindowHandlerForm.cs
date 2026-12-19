@@ -6,6 +6,7 @@ namespace WindowMover.Forms;
 using Classes.Managers;
 using Classes.Wrappers;
 using WindowMover.Localization;
+using WindowMover.TaskDialogs;
 
 public partial class WindowHandlerForm : LocalizedForm
 {
@@ -33,12 +34,12 @@ public partial class WindowHandlerForm : LocalizedForm
 
         if (editorMode == EditorMode.Edit && item != null)
         {
-            this.Text = localizer.GetString("views.editHandle", "Edit handle");
+            this.Text = localizer.GetString("views.editRule", "Edit rule");
             this.item = Helpers.DeepCopy(item);
         }
         else
         {
-            this.Text = localizer.GetString("views.addHandle", "Add new handle");
+            this.Text = localizer.GetString("views.addRule", "Add new rule");
             this.item = new Rule();
         }
 
@@ -66,12 +67,17 @@ public partial class WindowHandlerForm : LocalizedForm
         BindCriteria(rule.Parent, tbParentWindowTitle, cbParentWindowTitle, tbParentWindowClass, chkParentWindowClass, tbParentProcessName, chkParentProcessName);
 
         Placement placement = rule.Placement;
+        // A value saved before the inputs had limits would make the bindings throw.
+        placement.X = (int)Math.Clamp(placement.X, nudPositionX.Minimum, nudPositionX.Maximum);
+        placement.Y = (int)Math.Clamp(placement.Y, nudPositionY.Minimum, nudPositionY.Maximum);
+        placement.Width = (int)Math.Clamp(placement.Width, nudWidth.Minimum, nudWidth.Maximum);
+        placement.Height = (int)Math.Clamp(placement.Height, nudHeight.Minimum, nudHeight.Maximum);
         chkSetPosition.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.ChangePosition)));
-        tbPositionX.DataBindings.Add(new Binding("Text", placement, nameof(Placement.X)));
-        tbPositionY.DataBindings.Add(new Binding("Text", placement, nameof(Placement.Y)));
+        BindNumber(nudPositionX, placement, nameof(Placement.X));
+        BindNumber(nudPositionY, placement, nameof(Placement.Y));
         chkSetSize.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.ChangeSize)));
-        tbSizeX.DataBindings.Add(new Binding("Text", placement, nameof(Placement.Width)));
-        tbSizeY.DataBindings.Add(new Binding("Text", placement, nameof(Placement.Height)));
+        BindNumber(nudWidth, placement, nameof(Placement.Width));
+        BindNumber(nudHeight, placement, nameof(Placement.Height));
         chkAlwaysOnTop.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.AlwaysOnTop)));
         chkBorderless.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.Borderless)));
 
@@ -94,6 +100,53 @@ public partial class WindowHandlerForm : LocalizedForm
         useProcessPath.DataBindings.Add(new Binding("Checked", criteria, nameof(Criteria.UseProcessPath)));
     }
 
+    private static void BindNumber(NumericUpDown input, Placement placement, string property)
+    {
+        input.DataBindings.Add(new Binding("Value", placement, property, true, DataSourceUpdateMode.OnPropertyChanged));
+    }
+
+    /// <summary>Puts a window's bounds into the position and size inputs.</summary>
+    private void ShowBounds(Rectangle bounds)
+    {
+        nudPositionX.Value = Math.Clamp(bounds.X, nudPositionX.Minimum, nudPositionX.Maximum);
+        nudPositionY.Value = Math.Clamp(bounds.Y, nudPositionY.Minimum, nudPositionY.Maximum);
+        nudWidth.Value = Math.Clamp(bounds.Width, nudWidth.Minimum, nudWidth.Maximum);
+        nudHeight.Value = Math.Clamp(bounds.Height, nudHeight.Minimum, nudHeight.Maximum);
+    }
+
+    /// <summary>The windows the rule as edited matches now, leaving out this app's own.</summary>
+    private List<Window> CurrentMatches()
+    {
+        string ownPath = Environment.ProcessPath ?? "";
+        return RuleMatcher.FindMatches(item, desktop.Snapshot())
+            .Where(window => !string.Equals(window.ProcessPath, ownPath, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private void ShowNoMatches()
+    {
+        InformationalDialog.Create(localizer.GetString("dialogs.noMatchingWindows.title", "Rule test"),
+            localizer.GetString("dialogs.noMatchingWindows.message", "No open window matches this rule."),
+            localizer.GetString("dialogs.noMatchingWindows.okText", "OK"), this);
+    }
+
+    private void btnTest_Click(object? sender, EventArgs e)
+    {
+        List<Window> matches = CurrentMatches();
+        if (matches.Count == 0)
+            ShowNoMatches();
+        else
+            WindowOutline.Flash(matches.Select(window => window.Bounds), TimeSpan.FromSeconds(2));
+    }
+
+    private void btnUseCurrentPosition_Click(object? sender, EventArgs e)
+    {
+        if (CurrentMatches().FirstOrDefault() is { } window)
+            ShowBounds(window.Bounds);
+        else
+            ShowNoMatches();
+    }
+
     private void BindToggle(MeetingToggle toggle, CheckBox enabled, CheckBox global, Button record, TextBox keys)
     {
         enabled.DataBindings.Add(new Binding("Checked", toggle, nameof(MeetingToggle.Enabled)));
@@ -104,7 +157,7 @@ public partial class WindowHandlerForm : LocalizedForm
     private void btnOk_Click(object sender, EventArgs e)
     {
         if (String.IsNullOrWhiteSpace(item.Name))
-            item.Name = "Handle";
+            item.Name = localizer.GetString("others.rule", "Rule");
 
         DialogResult = DialogResult.OK;
         this.Close();
@@ -149,15 +202,7 @@ public partial class WindowHandlerForm : LocalizedForm
         tbWindowClass.Text = item.Window.Class = window.Class;
         tbProcessName.Text = item.Window.ProcessPath = window.ProcessPath;
 
-        item.Placement.X = window.Bounds.X;
-        item.Placement.Y = window.Bounds.Y;
-        item.Placement.Width = window.Bounds.Width;
-        item.Placement.Height = window.Bounds.Height;
-
-        tbPositionX.Text = item.Placement.X.ToString();
-        tbPositionY.Text = item.Placement.Y.ToString();
-        tbSizeX.Text = item.Placement.Width.ToString();
-        tbSizeY.Text = item.Placement.Height.ToString();
+        ShowBounds(window.Bounds);
 
         tbParentWindowTitle.Text = item.Parent.Title = window.Parent?.Caption ?? "";
         tbParentWindowClass.Text = item.Parent.Class = window.Parent?.Class ?? "";
