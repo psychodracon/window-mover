@@ -43,16 +43,23 @@ are saved in `%LOCALAPPDATA%\WindowMover`.
 
 1. Arrange the window the way you want it, and note its title, or find its class and process name with
    a tool such as Spy++ or Task Manager.
-2. Right-click the tray icon, choose **Settings** and, on **Handle list**, click **Add**.
+2. Right-click the tray icon, choose **Settings** and, on **Rule list**, click **Add**.
 3. Give the rule a name, and under **Search using following attributes** tick and fill in what
    identifies the window, for example **Window name** *contains* `Visual Studio Code`.
 4. Under **Modify window parameters**, tick **Change position** and **Change size** and enter the
-   coordinates and size in pixels, and tick **Remove borders** or **Always on top** if you want them.
+   coordinates and size in pixels, or click **Use current position** to copy them from the window the
+   rule matches now. Tick **Remove borders** or **Always on top** if you want them. Click **Test** to
+   outline the windows the rule matches.
 5. Click **OK**, then **Apply**.
 
-The window moves on the next pass. **Set positions** in the tray menu turns all rules on or off, and
-the **Active** column turns one rule off. **Others → Window position recovery frequency** sets how
-often, in milliseconds, rules are applied again.
+A rule applies once to each matching window: when the window opens or its title starts to match,
+and when Settings closes after you add or change the rule. After that you can move the window
+freely. **Set positions** in Settings puts every window back now. To keep putting windows back, tick
+**Others → Check positions periodically** and set how often, in milliseconds.
+
+**Set positions** in the tray menu turns all rules on or off, and the **Active** column turns one
+rule off. When several rules match a window, the lower one in the list wins; drag rules to reorder
+them.
 
 ### Meeting hotkeys
 

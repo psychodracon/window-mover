@@ -8,17 +8,19 @@ namespace WindowMover.Forms;
 
 public partial class SettingsForm : LocalizedForm
 {
-    private WindowManager windowManager;
-    private WindowHandlerManager windowHandlerManager;
-    private HotkeyRegistrator hotkeyRegistrator;
-    private HotkeyManager hotkeyManager;
+    private Desktop desktop;
+    private RuleList ruleList;
+    private PositioningScheduler scheduler;
+    private HotkeyRecorders hotkeyRecorders = new HotkeyRecorders();
+    private MeetingHotkeys meetingHotkeys;
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
-    public SettingsForm(WindowManager windowManager, WindowHandlerManager windowHandlerManager, HotkeyManager hotkeyManager)
+    public SettingsForm(Desktop desktop, RuleList ruleList, PositioningScheduler scheduler, MeetingHotkeys meetingHotkeys)
     {
-        this.windowManager = windowManager;
-        this.windowHandlerManager = windowHandlerManager;
-        this.hotkeyManager = hotkeyManager;
+        this.desktop = desktop;
+        this.ruleList = ruleList;
+        this.scheduler = scheduler;
+        this.meetingHotkeys = meetingHotkeys;
 
         InitializeComponent();
 
@@ -26,30 +28,41 @@ public partial class SettingsForm : LocalizedForm
         clName.Tag = "l10n:columns.name";
         LocalizeControls();
 
-        hotkeyRegistrator = new HotkeyRegistrator();
-        hotkeyRegistrator.PropertyChanged += HotkeyRegistrator_PropertyChanged;
 
         this.nudSetPositions.DataBindings.Add(new System.Windows.Forms.Binding("Value", Settings.Instance, "TimerSetPositionTimeout", true, System.Windows.Forms.DataSourceUpdateMode.OnPropertyChanged));
+        chkPeriodicPositioning.DataBindings.Add(new Binding("Checked", Settings.Instance, nameof(Settings.PeriodicPositioning), false, DataSourceUpdateMode.OnPropertyChanged));
+        chkPeriodicPositioning.CheckedChanged += (_, _) => UpdateIntervalEnabled();
+        UpdateIntervalEnabled();
         this.Location = Settings.Instance.WindowSettingsLocation;
         this.Size = Settings.Instance.WindowSettingsSize;
 
-        dgVHandlers.AllowDrop = false;
+        dgVHandlers.AllowDrop = true;
+        dgVHandlers.MouseDown += dgVHandlers_MouseDown;
+        dgVHandlers.MouseMove += dgVHandlers_MouseMove;
+        dgVHandlers.DragOver += dgVHandlers_DragOver;
+        dgVHandlers.DragDrop += dgVHandlers_DragDrop;
+        dgVHandlers.DragLeave += dgVHandlers_DragLeave;
+        dgVHandlers.CellFormatting += dgVHandlers_CellFormatting;
         dgVHandlers.MultiSelect = false;
         dgVHandlers.AutoGenerateColumns = false;
         dgVHandlers.AllowUserToAddRows = false;
-        dgVHandlers.DataSource = windowHandlerManager.windowHandlers;
+        dgVHandlers.DataSource = ruleList.Rules;
 
         dgVHandlers.AllowUserToResizeColumns = false;
         dgVHandlers.AllowUserToOrderColumns = false;
 
-        clActive.DataPropertyName = "handlerActive";
-        clName.DataPropertyName = "handlerName";
+        clActive.DataPropertyName = nameof(Rule.Active);
+        clName.DataPropertyName = nameof(Rule.Name);
 
-        tbToggleMuteHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleMuteHotkey"));
-        tbToggleSoundHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleSoundHotkey"));
-        tbToggleCameraHotkey.DataBindings.Add(new Binding("Text", Settings.Instance, "ToggleCameraHotkey"));
+        // Settings.Instance is read on each use: discarding changes on close replaces it.
+        hotkeyRecorders.Add(btnRegisterToggleMute, tbToggleMuteHotkey, () => Settings.Instance.ToggleMuteHotkey, keys => Settings.Instance.ToggleMuteHotkey = keys);
+        hotkeyRecorders.Add(btnRegisterToggleSound, tbToggleSoundHotkey, () => Settings.Instance.ToggleSoundHotkey, keys => Settings.Instance.ToggleSoundHotkey = keys);
+        hotkeyRecorders.Add(btnRegisterToggleCamera, tbToggleCameraHotkey, () => Settings.Instance.ToggleCameraHotkey, keys => Settings.Instance.ToggleCameraHotkey = keys);
+        hotkeyRecorders.RecordingStarted += (_, _) => meetingHotkeys.Suspend();
+        hotkeyRecorders.RecordingStopped += (_, _) => meetingHotkeys.Resume();
 
-        chkSupportMSTeams.DataBindings.Add(new Binding("Checked", Settings.Instance, "SupportMSTeams"));
+        // Updates on click, so closing right away still asks to save the change.
+        chkSupportMSTeams.DataBindings.Add(new Binding("Checked", Settings.Instance, nameof(Settings.SupportMSTeams), false, DataSourceUpdateMode.OnPropertyChanged));
 
         cbLanguages.DataBindings.Add(new Binding("SelectedValue", Settings.Instance, "Language"));
 
@@ -77,17 +90,17 @@ public partial class SettingsForm : LocalizedForm
 
     private void btnAdd_Click(object sender, EventArgs e)
     {
-        WindowHandlerForm form = new Forms.WindowHandlerForm(windowManager, hotkeyManager, EditorMode.New);
+        WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, meetingHotkeys, EditorMode.New);
         DialogResult result = form.ShowDialog();
         if (result == DialogResult.OK)
         {
-            if (windowHandlerManager.CheckIfElementExists(form.item))
+            if (ruleList.Contains(form.item.Name))
             {
-                InformationalDialog.Create(localizer.GetString("dialogs.handleExists.title", "Handle exists"), localizer.GetString("dialogs.handleExists.message", "Handle with given name already exists!"), localizer.GetString("dialogs.handleExists.okText", "OK"), this);
+                InformationalDialog.Create(localizer.GetString("dialogs.ruleExists.title", "Rule exists"), localizer.GetString("dialogs.ruleExists.message", "A rule with this name already exists!"), localizer.GetString("dialogs.ruleExists.okText", "OK"), this);
             }
             else
             {
-                windowHandlerManager.Add(form.item);
+                ruleList.Add(form.item);
                 RefreshAndSave();
             }
         }
@@ -95,13 +108,13 @@ public partial class SettingsForm : LocalizedForm
 
     private void btnEdit_Click(object sender, EventArgs e)
     {
-        if (dgVHandlers.CurrentRow?.DataBoundItem is WindowHandler handler)
+        if (dgVHandlers.CurrentRow?.DataBoundItem is Rule rule)
         {
-            WindowHandlerForm form = new Forms.WindowHandlerForm(windowManager, hotkeyManager, Classes.EditorMode.Edit, handler);
+            WindowHandlerForm form = new Forms.WindowHandlerForm(desktop, meetingHotkeys, Classes.EditorMode.Edit, rule);
             DialogResult result = form.ShowDialog();
             if (result == DialogResult.OK)
             {
-                windowHandlerManager.Update(form.item);
+                ruleList.Update(form.item);
                 RefreshAndSave();
             }
         }
@@ -114,14 +127,14 @@ public partial class SettingsForm : LocalizedForm
         if (dgVHandlers.CurrentRow == null)
             return;
 
-        QuestionDialog.Create(localizer.GetString("dialogs.handleDelete.title", "Handle deletion"), localizer.GetString("dialogs.handleDelete.message", "Are you sure you want to delete handle?"),
-            localizer.GetString("dialogs.handleDelete.yesText", "Delete"),
-            localizer.GetString("dialogs.handleDelete.noText", "Cancel"),
+        QuestionDialog.Create(localizer.GetString("dialogs.ruleDelete.title", "Rule deletion"), localizer.GetString("dialogs.ruleDelete.message", "Are you sure you want to delete this rule?"),
+            localizer.GetString("dialogs.ruleDelete.yesText", "Delete"),
+            localizer.GetString("dialogs.ruleDelete.noText", "Cancel"),
             () =>
             {
-                if (dgVHandlers.CurrentRow?.DataBoundItem is WindowHandler handler)
+                if (dgVHandlers.CurrentRow?.DataBoundItem is Rule rule)
                 {
-                    windowHandlerManager.Remove(handler);
+                    ruleList.Remove(rule);
                     RefreshAndSave();
                 }
             },
@@ -133,16 +146,18 @@ public partial class SettingsForm : LocalizedForm
     private void RefreshAndSave()
     {
         dgVHandlers.Invalidate();
-        windowHandlerManager.Save();
+        ruleList.Save();
     }
 
     private void btnSetPosition_Click(object sender, EventArgs e)
     {
-        windowHandlerManager.SetPositions(windowManager);
+        scheduler.ApplyAllNow();
     }
 
     private void SettingsForm_FormClosing(object sender, FormClosingEventArgs e)
     {
+        hotkeyRecorders.Stop();
+
         if (e.CloseReason == CloseReason.UserClosing)
         {
             if (Settings.Instance.GetSettingsChanged())
@@ -154,7 +169,6 @@ public partial class SettingsForm : LocalizedForm
                     () =>
                     {
                         Settings.Instance.Load();
-                        hotkeyManager.ReloadHotKeys();
                     },
                     this
                 );
@@ -182,16 +196,9 @@ public partial class SettingsForm : LocalizedForm
     {
         Settings.Instance.Save();
         Settings.Instance.SetSettingsChanged(false);
+        meetingHotkeys.Register(Settings.Instance);
     }
 
-
-    private void chkSupportMSTeams_CheckedChanged(object sender, EventArgs e)
-    {
-        if (((CheckBox)sender).Checked != Settings.Instance.SupportMSTeams)
-        {
-            Settings.Instance.SetSettingsChanged(true);
-        }
-    }
 
     private void dgVHandlers_CurrentCellDirtyStateChanged(object? sender, EventArgs e)
     {
@@ -202,85 +209,105 @@ public partial class SettingsForm : LocalizedForm
 
     private void dgVHandlers_CellValueChanged(object sender, DataGridViewCellEventArgs e)
     {
-        windowHandlerManager.Save();
+        ruleList.Save();
     }
 
-    private void btnRegisterToggleMute_Click(object sender, EventArgs e)
+    private void UpdateIntervalEnabled()
     {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleMute, tbToggleMuteHotkey);
+        nudSetPositions.Enabled = chkPeriodicPositioning.Checked;
+        lblSetPositionsMs.Enabled = chkPeriodicPositioning.Checked;
     }
 
-    private void btnRegisterToggleMute_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, Settings.Instance, "ToggleMuteHotkey");
-    }
+    // Dragging a row reorders the rules; when several match a window, later rules win. While dragging,
+    // the row itself moves through the list, faded, so it shows where it will land.
+    private Rectangle dragStartArea = Rectangle.Empty;
+    private int dragStartIndex = -1;
+    private int dragIndex = -1;
+    private Rule? draggedRule;
 
-    private void btnRegisterToggleSound_Click(object sender, EventArgs e)
+    private void dgVHandlers_MouseDown(object? sender, MouseEventArgs e)
     {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleSound, tbToggleSoundHotkey);
-    }
-
-    private void btnRegisterToggleSound_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, Settings.Instance, "ToggleSoundHotkey");
-    }
-
-    private void btnRegisterToggleCamera_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleCamera, tbToggleCameraHotkey);
-    }
-
-    private void btnRegisterToggleCamera_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, Settings.Instance, "ToggleCameraHotkey");
-    }
-
-    private void SetActiveHotkeyType(HotkeyType hotkey)
-    {
-        hotkeyRegistrator.ActiveHotkeyType = hotkey;
-    }
-
-    private void HotkeyRegistrator_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(hotkeyRegistrator.ActiveHotkeyType))
+        DataGridView.HitTestInfo hit = dgVHandlers.HitTest(e.X, e.Y);
+        if (e.Button != MouseButtons.Left || hit.RowIndex < 0)
         {
-            string record = localizer.GetString("buttons.record", "Register");
-            string finish = localizer.GetString("buttons.finish", "Finish");
-
-            this.btnRegisterToggleMute.Text = record;
-            this.btnRegisterToggleSound.Text = record;
-            this.btnRegisterToggleCamera.Text = record;
-            switch (hotkeyRegistrator.ActiveHotkeyType)
-            {
-                case HotkeyType.None:
-                    break;
-                case HotkeyType.ToggleMute:
-                    btnRegisterToggleMute.Text = finish;
-                    break;
-                case HotkeyType.ToggleSound:
-                    btnRegisterToggleSound.Text = finish;
-                    break;
-                case HotkeyType.ToggleCamera:
-                    btnRegisterToggleCamera.Text = finish;
-                    break;
-                default:
-                    break;
-            }
+            dragStartArea = Rectangle.Empty;
+            return;
         }
+
+        dragStartIndex = hit.RowIndex;
+        Size dragSize = SystemInformation.DragSize;
+        dragStartArea = new Rectangle(new Point(e.X - dragSize.Width / 2, e.Y - dragSize.Height / 2), dragSize);
     }
 
-    private TextBox? activeHotkeyTextBox;
-
-    public void ToggleHotKeyButton_Clicked(object sender, HotkeyType hotkey, TextBox textBox)
+    private void dgVHandlers_MouseMove(object? sender, MouseEventArgs e)
     {
-        hotkeyRegistrator.ActiveHotkeyType = hotkeyRegistrator.ActiveHotkeyType == hotkey ? HotkeyType.None : hotkey;
-        activeHotkeyTextBox = textBox;
+        if (!e.Button.HasFlag(MouseButtons.Left) || dragStartArea == Rectangle.Empty || dragStartArea.Contains(e.X, e.Y))
+            return;
+
+        dragStartArea = Rectangle.Empty;
+        dgVHandlers.EndEdit();
+        draggedRule = ruleList.Rules[dragStartIndex];
+        dragIndex = dragStartIndex;
+        dgVHandlers.Invalidate();
+
+        DragDropEffects result = dgVHandlers.DoDragDrop(draggedRule.Name, DragDropEffects.Move);
+
+        if (result == DragDropEffects.Move)
+            ruleList.Save();
+        else
+            MoveDraggedRow(dragStartIndex);
+        dgVHandlers.CurrentCell = dgVHandlers.Rows[dragIndex].Cells[clName.Index];
+        draggedRule = null;
+        dgVHandlers.Invalidate();
     }
 
-    public void ToggleHotKeyButton_KeyDown(object sender, KeyEventArgs e, object settings, string propertyName)
+    private void dgVHandlers_DragOver(object? sender, DragEventArgs e)
     {
-        if (hotkeyRegistrator.ActiveHotkeyType != HotkeyType.None && activeHotkeyTextBox != null)
-            hotkeyManager.RegisterGlobalToggleHotkey(hotkeyRegistrator.ActiveHotkeyType, SetActiveHotkeyType, activeHotkeyTextBox, e, settings, propertyName);
+        // Set only while this list drags one of its rows.
+        if (draggedRule == null)
+        {
+            e.Effect = DragDropEffects.None;
+            return;
+        }
+
+        e.Effect = DragDropEffects.Move;
+        Point point = dgVHandlers.PointToClient(new Point(e.X, e.Y));
+        int target = dgVHandlers.HitTest(point.X, point.Y).RowIndex;
+        // On the column headers, or below the last row.
+        if (target < 0)
+            target = point.Y < dgVHandlers.ColumnHeadersHeight ? 0 : ruleList.Rules.Count - 1;
+        MoveDraggedRow(target);
+    }
+
+    private void dgVHandlers_DragLeave(object? sender, EventArgs e)
+    {
+        // Dropping outside the list cancels: show the row back where it was meanwhile.
+        if (draggedRule != null)
+            MoveDraggedRow(dragStartIndex);
+    }
+
+    private void dgVHandlers_DragDrop(object? sender, DragEventArgs e)
+    {
+        e.Effect = draggedRule != null ? DragDropEffects.Move : DragDropEffects.None;
+    }
+
+    private void MoveDraggedRow(int target)
+    {
+        if (target == dragIndex)
+            return;
+
+        ruleList.Move(dragIndex, target);
+        dragIndex = target;
+        dgVHandlers.ClearSelection();
+    }
+
+    private void dgVHandlers_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+    {
+        if (draggedRule == null || e.RowIndex < 0 || dgVHandlers.Rows[e.RowIndex].DataBoundItem != draggedRule || e.CellStyle == null)
+            return;
+
+        e.CellStyle.BackColor = e.CellStyle.SelectionBackColor = SystemColors.ControlLight;
+        e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = SystemColors.GrayText;
     }
 
     private void cbLanguages_SelectedValueChanged(object? sender, EventArgs e)

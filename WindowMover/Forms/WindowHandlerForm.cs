@@ -1,43 +1,31 @@
 ﻿using System.ComponentModel;
 using WindowMover.Classes;
-using WinApiEnums = WindowMover.Classes.Wrappers.Enums;
 
 namespace WindowMover.Forms;
 
 using Classes.Managers;
 using Classes.Wrappers;
-using System.Runtime.InteropServices;
 using WindowMover.Localization;
+using WindowMover.TaskDialogs;
 
 public partial class WindowHandlerForm : LocalizedForm
 {
     public EditorMode editorMode;
-    private WindowManager windowManager;
-    private HotkeyRegistrator hotkeyRegistrator;
-    private HotkeyManager hotkeyManager;
+    private Desktop desktop;
+    private HotkeyRecorders hotkeyRecorders = new HotkeyRecorders();
 
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public DialogResult result { get; set; }
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public WindowHandler item { get; set; }
+    public Rule item { get; set; }
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
 
-    public enum GetSystem_Metrics : int
-    {
-        SM_CXBORDER = 5,
-        SM_CXFULLSCREEN = 16,
-        SM_CYFULLSCREEN = 17
-    }
-    [LibraryImport("user32.dll")]
-    public static partial int GetSystemMetrics(int smIndex);
-
     private nint LastWindow = nint.Zero;
 
-    public WindowHandlerForm(WindowManager windowManager, HotkeyManager hotkeyManager, EditorMode editorMode, WindowHandler? item = null)
+    public WindowHandlerForm(Desktop desktop, MeetingHotkeys meetingHotkeys, EditorMode editorMode, Rule? item = null)
     {
-        this.windowManager = windowManager;
-        this.hotkeyManager = hotkeyManager;
+        this.desktop = desktop;
 
         this.editorMode = editorMode;
 
@@ -46,17 +34,18 @@ public partial class WindowHandlerForm : LocalizedForm
 
         if (editorMode == EditorMode.Edit && item != null)
         {
-            this.Text = localizer.GetString("views.editHandle", "Edit handle");
+            this.Text = localizer.GetString("views.editRule", "Edit rule");
             this.item = Helpers.DeepCopy(item);
         }
         else
         {
-            this.Text = localizer.GetString("views.addHandle", "Add new handle");
-            this.item = new WindowHandler();
+            this.Text = localizer.GetString("views.addRule", "Add new rule");
+            this.item = new Rule();
         }
 
-        hotkeyRegistrator = new HotkeyRegistrator();
-        hotkeyRegistrator.PropertyChanged += HotkeyRegistrator_PropertyChanged;
+        hotkeyRecorders.RecordingStarted += (_, _) => meetingHotkeys.Suspend();
+        hotkeyRecorders.RecordingStopped += (_, _) => meetingHotkeys.Resume();
+        FormClosing += (_, _) => hotkeyRecorders.Stop();
 
         //DataSource    
         cbWindowTitle.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -70,58 +59,105 @@ public partial class WindowHandlerForm : LocalizedForm
         cbParentWindowTitle.DataSource = new BindingSource(Dictionaries.windowCompareTemplateDictionary, "");
 
         //Binding
-        tbHandlerName.DataBindings.Add(new Binding("Text", this.item, "handlerName"));
+        Rule rule = this.item;
+        tbHandlerName.DataBindings.Add(new Binding("Text", rule, nameof(Rule.Name)));
 
-        tbWindowTitle.DataBindings.Add(new Binding("Text", this.item, "windowTitle"));
-        cbWindowTitle.DataBindings.Add(new Binding("SelectedValue", this.item, "windowTitleModifier"));
-        tbWindowClass.DataBindings.Add(new Binding("Text", this.item, "windowClass"));
-        chkWindowClass.DataBindings.Add(new Binding("Checked", this.item, "useWindowClass"));
+        BindCriteria(rule.Window, tbWindowTitle, cbWindowTitle, tbWindowClass, chkWindowClass, tbProcessName, chkProcessName);
+        chkParent.DataBindings.Add(new Binding("Checked", rule, nameof(Rule.UseParent)));
+        BindCriteria(rule.Parent, tbParentWindowTitle, cbParentWindowTitle, tbParentWindowClass, chkParentWindowClass, tbParentProcessName, chkParentProcessName);
 
-        tbProcessName.DataBindings.Add(new Binding("Text", this.item, "processName"));
-        chkProcessName.DataBindings.Add(new Binding("Checked", this.item, "useProcessName"));
+        Placement placement = rule.Placement;
+        // A value saved before the inputs had limits would make the bindings throw.
+        placement.X = (int)Math.Clamp(placement.X, nudPositionX.Minimum, nudPositionX.Maximum);
+        placement.Y = (int)Math.Clamp(placement.Y, nudPositionY.Minimum, nudPositionY.Maximum);
+        placement.Width = (int)Math.Clamp(placement.Width, nudWidth.Minimum, nudWidth.Maximum);
+        placement.Height = (int)Math.Clamp(placement.Height, nudHeight.Minimum, nudHeight.Maximum);
+        chkSetPosition.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.ChangePosition)));
+        BindNumber(nudPositionX, placement, nameof(Placement.X));
+        BindNumber(nudPositionY, placement, nameof(Placement.Y));
+        chkSetSize.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.ChangeSize)));
+        BindNumber(nudWidth, placement, nameof(Placement.Width));
+        BindNumber(nudHeight, placement, nameof(Placement.Height));
+        chkAlwaysOnTop.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.AlwaysOnTop)));
+        chkBorderless.DataBindings.Add(new Binding("Checked", placement, nameof(Placement.Borderless)));
 
-        chkParent.DataBindings.Add(new Binding("Checked", this.item, "useParent"));
-
-        tbParentWindowTitle.DataBindings.Add(new Binding("Text", this.item, "parentWindowTitle"));
-        cbParentWindowTitle.DataBindings.Add(new Binding("SelectedValue", this.item, "parentWindowTitleModifier"));
-        tbParentWindowClass.DataBindings.Add(new Binding("Text", this.item, "parentWindowClass"));
-        chkParentWindowClass.DataBindings.Add(new Binding("Checked", this.item, "useParentWindowClass"));
-
-        tbParentProcessName.DataBindings.Add(new Binding("Text", this.item, "parentProcessName"));
-        chkParentProcessName.DataBindings.Add(new Binding("Checked", this.item, "useParentProcessName"));
-
-        chkSetPosition.DataBindings.Add(new Binding("Checked", this.item, "changePosition"));
-        tbPositionX.DataBindings.Add(new Binding("Text", this.item, "positionX"));
-        tbPositionY.DataBindings.Add(new Binding("Text", this.item, "positionY"));
-
-        chkSetSize.DataBindings.Add(new Binding("Checked", this.item, "changeSize"));
-        tbSizeX.DataBindings.Add(new Binding("Text", this.item, "sizeX"));
-        tbSizeY.DataBindings.Add(new Binding("Text", this.item, "sizeY"));
-
-        chkAlwaysOnTop.DataBindings.Add(new Binding("Checked", this.item, "alwaysOnTop"));
-        chkBorderless.DataBindings.Add(new Binding("Checked", this.item, "borderless"));
-
-        chkToggleMute.DataBindings.Add(new Binding("Checked", this.item, "toggleMute"));
-        chkToggleSound.DataBindings.Add(new Binding("Checked", this.item, "toggleSound"));
-        chkToggleCamera.DataBindings.Add(new Binding("Checked", this.item, "toggleCamera"));
-
-        chkToggleMuteGlobal.DataBindings.Add(new Binding("Checked", this.item, "toggleMuteIsGlobal"));
-        chkToggleSoundGlobal.DataBindings.Add(new Binding("Checked", this.item, "toggleSoundIsGlobal"));
-        chkToggleCameraGlobal.DataBindings.Add(new Binding("Checked", this.item, "toggleCameraIsGlobal"));
-
-        tbToggleMuteHotkey.DataBindings.Add(new Binding("Text", this.item, "toggleMuteHotkey"));
-        tbToggleSoundHotkey.DataBindings.Add(new Binding("Text", this.item, "toggleSoundHotkey"));
-        tbToggleCameraHotkey.DataBindings.Add(new Binding("Text", this.item, "toggleCameraHotkey"));
+        BindToggle(rule.Hotkeys.Mute, chkToggleMute, chkToggleMuteGlobal, btnRegisterToggleMute, tbToggleMuteHotkey);
+        BindToggle(rule.Hotkeys.Sound, chkToggleSound, chkToggleSoundGlobal, btnRegisterToggleSound, tbToggleSoundHotkey);
+        BindToggle(rule.Hotkeys.Camera, chkToggleCamera, chkToggleCameraGlobal, btnRegisterToggleCamera, tbToggleCameraHotkey);
 
         pictureBox.MouseDown += pictureBox_MouseDown;
         pictureBox.MouseUp += pictureBox_MouseUp;
         pictureBox.MouseMove += pictureBox_MouseMove;
     }
 
+    private static void BindCriteria(Criteria criteria, TextBox title, ComboBox titleMode, TextBox windowClass, CheckBox useClass, TextBox processPath, CheckBox useProcessPath)
+    {
+        title.DataBindings.Add(new Binding("Text", criteria, nameof(Criteria.Title)));
+        titleMode.DataBindings.Add(new Binding("SelectedValue", criteria, nameof(Criteria.TitleMode)));
+        windowClass.DataBindings.Add(new Binding("Text", criteria, nameof(Criteria.Class)));
+        useClass.DataBindings.Add(new Binding("Checked", criteria, nameof(Criteria.UseClass)));
+        processPath.DataBindings.Add(new Binding("Text", criteria, nameof(Criteria.ProcessPath)));
+        useProcessPath.DataBindings.Add(new Binding("Checked", criteria, nameof(Criteria.UseProcessPath)));
+    }
+
+    private static void BindNumber(NumericUpDown input, Placement placement, string property)
+    {
+        input.DataBindings.Add(new Binding("Value", placement, property, true, DataSourceUpdateMode.OnPropertyChanged));
+    }
+
+    /// <summary>Puts a window's bounds into the position and size inputs.</summary>
+    private void ShowBounds(Rectangle bounds)
+    {
+        nudPositionX.Value = Math.Clamp(bounds.X, nudPositionX.Minimum, nudPositionX.Maximum);
+        nudPositionY.Value = Math.Clamp(bounds.Y, nudPositionY.Minimum, nudPositionY.Maximum);
+        nudWidth.Value = Math.Clamp(bounds.Width, nudWidth.Minimum, nudWidth.Maximum);
+        nudHeight.Value = Math.Clamp(bounds.Height, nudHeight.Minimum, nudHeight.Maximum);
+    }
+
+    /// <summary>The windows the rule as edited matches now, leaving out this app's own.</summary>
+    private List<Window> CurrentMatches()
+    {
+        string ownPath = Environment.ProcessPath ?? "";
+        return RuleMatcher.FindMatches(item, desktop.Snapshot())
+            .Where(window => !string.Equals(window.ProcessPath, ownPath, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    private void ShowNoMatches()
+    {
+        InformationalDialog.Create(localizer.GetString("dialogs.noMatchingWindows.title", "Rule test"),
+            localizer.GetString("dialogs.noMatchingWindows.message", "No open window matches this rule."),
+            localizer.GetString("dialogs.noMatchingWindows.okText", "OK"), this);
+    }
+
+    private void btnTest_Click(object? sender, EventArgs e)
+    {
+        List<Window> matches = CurrentMatches();
+        if (matches.Count == 0)
+            ShowNoMatches();
+        else
+            WindowOutline.Flash(matches.Select(window => window.Bounds), TimeSpan.FromSeconds(2));
+    }
+
+    private void btnUseCurrentPosition_Click(object? sender, EventArgs e)
+    {
+        if (CurrentMatches().FirstOrDefault() is { } window)
+            ShowBounds(window.Bounds);
+        else
+            ShowNoMatches();
+    }
+
+    private void BindToggle(MeetingToggle toggle, CheckBox enabled, CheckBox global, Button record, TextBox keys)
+    {
+        enabled.DataBindings.Add(new Binding("Checked", toggle, nameof(MeetingToggle.Enabled)));
+        global.DataBindings.Add(new Binding("Checked", toggle, nameof(MeetingToggle.Global)));
+        hotkeyRecorders.Add(record, keys, () => toggle.Keys, value => toggle.Keys = value);
+    }
+
     private void btnOk_Click(object sender, EventArgs e)
     {
-        item.handlerName = item.handlerName == null ? item.handlerName = "Handle" : item.handlerName;
-        item.windowClass = item.windowClass == null ? item.windowClass = "" : item.windowClass;
+        if (String.IsNullOrWhiteSpace(item.Name))
+            item.Name = localizer.GetString("others.rule", "Rule");
 
         DialogResult = DialogResult.OK;
         this.Close();
@@ -133,126 +169,44 @@ public partial class WindowHandlerForm : LocalizedForm
         this.Close();
     }
 
-    private void ShowInvertRectTracker(nint window)
+    private void ShowInvertRectTracker(nint hWnd)
     {
-        if (window != nint.Zero)
-        {
-            Rectangle WindowRect = windowManager.GetWindowRect(window);
-            nint dc = WinApiWrapper.GetWindowDC(window);
+        if (hWnd == nint.Zero || desktop.Describe(hWnd) is not { } window)
+            return;
 
-            GdiApiWrapper.SetROP2(dc, (int)GdiApiWrapper.RopMode.R2_NOT);
+        const int SM_CXBORDER = 5;
+        nint dc = WinApiWrapper.GetWindowDC(hWnd);
 
-            Color color = Color.FromArgb(0, 255, 0);
-            nint Pen = GdiApiWrapper.CreatePen((int)GdiApiWrapper.PenStyles.PS_INSIDEFRAME, 3 * GetSystemMetrics((int)GetSystem_Metrics.SM_CXBORDER), (uint)color.ToArgb());
+        GdiApiWrapper.SetROP2(dc, (int)GdiApiWrapper.RopMode.R2_NOT);
 
-            nint OldPen = GdiApiWrapper.SelectObject(dc, Pen);
-            nint OldBrush = GdiApiWrapper.SelectObject(dc, GdiApiWrapper.GetStockObject((int)GdiApiWrapper.StockObjects.NULL_BRUSH));
-            GdiApiWrapper.Rectangle(dc, 0, 0, WindowRect.Width, WindowRect.Height);
+        Color color = Color.FromArgb(0, 255, 0);
+        nint Pen = GdiApiWrapper.CreatePen((int)GdiApiWrapper.PenStyles.PS_INSIDEFRAME, 3 * WinApiWrapper.GetSystemMetrics(SM_CXBORDER), (uint)color.ToArgb());
 
-            GdiApiWrapper.SelectObject(dc, OldBrush);
-            GdiApiWrapper.SelectObject(dc, OldPen);
+        nint OldPen = GdiApiWrapper.SelectObject(dc, Pen);
+        nint OldBrush = GdiApiWrapper.SelectObject(dc, GdiApiWrapper.GetStockObject((int)GdiApiWrapper.StockObjects.NULL_BRUSH));
+        GdiApiWrapper.Rectangle(dc, 0, 0, window.Bounds.Width, window.Bounds.Height);
 
-            WinApiWrapper.ReleaseDC(window, dc);
-            GdiApiWrapper.DeleteObject(Pen);
-        }
+        GdiApiWrapper.SelectObject(dc, OldBrush);
+        GdiApiWrapper.SelectObject(dc, OldPen);
+
+        WinApiWrapper.ReleaseDC(hWnd, dc);
+        GdiApiWrapper.DeleteObject(Pen);
     }
 
-    private nint WindowFromPoint(Point point)
+    private void DisplayWindowInfo(nint hWnd)
     {
-        nint Window = WinApiWrapper.WindowFromPoint(point);
-        if (Window == nint.Zero)
-            return nint.Zero;
-        return Window;
-    }
+        if (hWnd == nint.Zero || desktop.Describe(hWnd) is not { } window)
+            return;
 
-    private nint ChildWindowFromPoint(WinApiWrapper.POINT point)
-    {
-        nint WindowParent = WinApiWrapper.WindowFromPoint(point);
-        if (WindowParent == nint.Zero)
-            return nint.Zero;
+        tbWindowTitle.Text = item.Window.Title = window.Caption;
+        tbWindowClass.Text = item.Window.Class = window.Class;
+        tbProcessName.Text = item.Window.ProcessPath = window.ProcessPath;
 
-        if (WinApiWrapper.ScreenToClient(WindowParent, ref point) == false)
-            throw new Exception("ScreenToClient failed");
+        ShowBounds(window.Bounds);
 
-        nint WindowChild = WinApiWrapper.ChildWindowFromPointEx(WindowParent, point, 0);
-        if (WindowChild == nint.Zero)
-            return WindowParent;
-
-        if (WinApiWrapper.ClientToScreen(WindowParent, ref point) == false)
-            throw new Exception("ClientToScreen failed");
-
-        if (WinApiWrapper.IsChild(WinApiWrapper.GetParent(WindowChild), WindowChild) == false)
-            return WindowChild;
-
-        List<nint> WindowList = new List<nint>();
-        while (WindowChild != nint.Zero)
-        {
-            Rectangle rect = windowManager.GetWindowRect(WindowChild);
-            if (rect.Contains(point))
-                WindowList.Add(WindowChild);
-            WindowChild = WinApiWrapper.GetWindow(WindowChild, (uint)WinApiEnums.Cmd.GW_nintNEXT);
-        }
-
-        int MinPixel = GetSystemMetrics((int)GetSystem_Metrics.SM_CXFULLSCREEN) * GetSystemMetrics((int)GetSystem_Metrics.SM_CYFULLSCREEN);
-        for (int i = 0; i < WindowList.Count; ++i)
-        {
-            Rectangle rect = windowManager.GetWindowRect(WindowList[i]);
-            int ChildPixel = rect.Width * rect.Height;
-            if (ChildPixel < MinPixel)
-            {
-                MinPixel = ChildPixel;
-                WindowChild = WindowList[i];
-            }
-        }
-        return WindowChild;
-    }
-
-    private void DisplayWindowInfo(nint window)
-    {
-        if (window != nint.Zero)
-        {
-            tbWindowTitle.Text = windowManager.GetCaptionOfWindow(window);
-            tbWindowClass.Text = windowManager.GetClassNameOfWindow(window);
-            tbProcessName.Text = windowManager.GetProcessPathOfWindow(window);
-
-            item.windowTitle = windowManager.GetCaptionOfWindow(window);
-            item.windowClass = windowManager.GetClassNameOfWindow(window);
-            item.processName = windowManager.GetProcessPathOfWindow(window);
-
-            Rectangle rectangle = windowManager.GetWindowRect(window);
-
-            tbPositionX.Text = rectangle.X.ToString();
-            tbPositionY.Text = rectangle.Y.ToString();
-            tbSizeX.Text = rectangle.Width.ToString();
-            tbSizeY.Text = rectangle.Height.ToString();
-
-            item.positionX = rectangle.X;
-            item.positionY = rectangle.Y;
-            item.sizeX = rectangle.Width;
-            item.sizeY = rectangle.Height;
-
-            nint nintParent = WinApiWrapper.GetParent(window);
-            if (nintParent.ToInt64() > 0)
-            {
-                tbParentWindowTitle.Text = windowManager.GetCaptionOfWindow(nintParent);
-                tbParentWindowClass.Text = windowManager.GetClassNameOfWindow(nintParent);
-                tbParentProcessName.Text = windowManager.GetProcessPathOfWindow(nintParent);
-
-                item.parentWindowTitle = windowManager.GetCaptionOfWindow(nintParent);
-                item.parentWindowClass = windowManager.GetClassNameOfWindow(nintParent);
-                item.parentProcessName = windowManager.GetProcessPathOfWindow(nintParent);
-            }
-            else
-            {
-                tbParentWindowTitle.Text = "";
-                tbParentWindowClass.Text = "";
-                tbParentProcessName.Text = "";
-
-                item.parentWindowTitle = "";
-                item.parentWindowClass = "";
-                item.parentProcessName = "";
-            }
-        }
+        tbParentWindowTitle.Text = item.Parent.Title = window.Parent?.Caption ?? "";
+        tbParentWindowClass.Text = item.Parent.Class = window.Parent?.Class ?? "";
+        tbParentProcessName.Text = item.Parent.ProcessPath = window.Parent?.ProcessPath ?? "";
     }
 
     private void pictureBox_MouseDown(object? sender, System.Windows.Forms.MouseEventArgs e)
@@ -267,15 +221,8 @@ public partial class WindowHandlerForm : LocalizedForm
     {
         if (Cursor != Cursors.Default)
         {
-            nint FoundWindow = nint.Zero;
-            if (ModifierKeys.HasFlag(Keys.Control))
-            {
-                FoundWindow = ChildWindowFromPoint(Cursor.Position);
-            }
-            else
-            {
-                FoundWindow = WindowFromPoint(Cursor.Position);
-            }
+            // Hold Ctrl to pick a child window instead of the top-level window.
+            nint FoundWindow = desktop.WindowAt(Cursor.Position, deepest: ModifierKeys.HasFlag(Keys.Control));
 
             if (Control.FromHandle(FoundWindow) == null)
             {
@@ -299,83 +246,5 @@ public partial class WindowHandlerForm : LocalizedForm
 
             Cursor = Cursors.Default;
         }
-    }
-
-    private void btnRegisterToggleMute_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleMute, tbToggleMuteHotkey);
-    }
-
-    private void btnRegisterToggleMute_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item, "toggleMuteHotkey");
-    }
-
-    private void btnRegisterToggleSound_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleSound, tbToggleSoundHotkey);
-    }
-
-    private void btnRegisterToggleSound_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item, "toggleSoundHotkey");
-    }
-
-    private void btnRegisterToggleCamera_Click(object sender, EventArgs e)
-    {
-        this.ToggleHotKeyButton_Clicked(sender, HotkeyType.ToggleCamera, tbToggleCameraHotkey);
-    }
-
-    private void btnRegisterToggleCamera_KeyDown(object sender, KeyEventArgs e)
-    {
-        this.ToggleHotKeyButton_KeyDown(sender, e, item, "toggleCameraHotkey");
-    }
-
-    private void SetActiveHotkeyType(HotkeyType hotkey)
-    {
-        hotkeyRegistrator.ActiveHotkeyType = hotkey;
-    }
-
-    private void HotkeyRegistrator_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(hotkeyRegistrator.ActiveHotkeyType))
-        {
-            string record = localizer.GetString("buttons.record", "Register");
-            string finish = localizer.GetString("buttons.finish", "Finish");
-
-            this.btnRegisterToggleMute.Text = record;
-            this.btnRegisterToggleSound.Text = record;
-            this.btnRegisterToggleCamera.Text = record;
-            switch (hotkeyRegistrator.ActiveHotkeyType)
-            {
-                case HotkeyType.None:
-                    break;
-                case HotkeyType.ToggleMute:
-                    btnRegisterToggleMute.Text = finish;
-                    break;
-                case HotkeyType.ToggleSound:
-                    btnRegisterToggleSound.Text = finish;
-                    break;
-                case HotkeyType.ToggleCamera:
-                    btnRegisterToggleCamera.Text = finish;
-                    break;
-                default:
-                    break;
-            }
-        }
-    }
-
-    private TextBox? activeHotkeyTextBox;
-
-    public void ToggleHotKeyButton_Clicked(object sender, HotkeyType hotkey, TextBox textBox)
-    {
-        hotkeyRegistrator.ActiveHotkeyType = hotkeyRegistrator.ActiveHotkeyType == hotkey ? HotkeyType.None : hotkey;
-        activeHotkeyTextBox = textBox;
-    }
-
-    public void ToggleHotKeyButton_KeyDown(object sender, KeyEventArgs e, object settings, string propertyName)
-    {
-        if (hotkeyRegistrator.ActiveHotkeyType != HotkeyType.None && activeHotkeyTextBox != null)
-            hotkeyManager.SimulateGlobalToggleHotkeyRegistration(hotkeyRegistrator.ActiveHotkeyType, SetActiveHotkeyType, activeHotkeyTextBox, e, settings, propertyName);
     }
 }

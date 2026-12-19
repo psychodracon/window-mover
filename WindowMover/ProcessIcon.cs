@@ -1,4 +1,5 @@
-﻿using WindowMover.Classes.Managers;
+﻿using WindowMover.Classes;
+using WindowMover.Classes.Managers;
 using WindowMover.Properties;
 
 namespace WindowMover;
@@ -6,17 +7,17 @@ namespace WindowMover;
 class ProcessIcon : IDisposable
 {
     NotifyIcon notifyIcon;
-    TimerManager timerManager;
-    WindowManager windowManager;
-    WindowHandlerManager windowHandlerManager;
-    HotkeyManager hotkeyManager;
+    PositioningScheduler scheduler;
+    Desktop desktop;
+    RuleList ruleList;
+    MeetingHotkeys meetingHotkeys;
 
-    public ProcessIcon(WindowManager windowManager, WindowHandlerManager windowHandlerManager, TimerManager timerManager, HotkeyManager hotkeyManager)
+    public ProcessIcon(Desktop desktop, RuleList ruleList, PositioningScheduler scheduler, MeetingHotkeys meetingHotkeys)
     {
-        this.windowManager = windowManager;
-        this.windowHandlerManager = windowHandlerManager;
-        this.timerManager = timerManager;
-        this.hotkeyManager = hotkeyManager;
+        this.desktop = desktop;
+        this.ruleList = ruleList;
+        this.scheduler = scheduler;
+        this.meetingHotkeys = meetingHotkeys;
 
         notifyIcon = new NotifyIcon();
     }
@@ -30,7 +31,7 @@ class ProcessIcon : IDisposable
         notifyIcon.Text = String.Format("Window Mover {0}", productVersion);
         notifyIcon.Visible = true;
 
-        ContextMenus contextMenus = new ContextMenus(windowManager, windowHandlerManager, timerManager, hotkeyManager);
+        ContextMenus contextMenus = new ContextMenus(desktop, ruleList, scheduler, meetingHotkeys);
         notifyIcon.ContextMenuStrip = contextMenus.Create();
         notifyIcon.DoubleClick += (_, _) => contextMenus.ShowSettings();
     }

@@ -1,33 +1,15 @@
 ﻿namespace WindowMover.Classes;
 
-public class Window
-{
-    public nint windowHandle;
-    public nint firstChildHandle;
-    public string windowCaption = "";
-    public string windowClass = "";
-    public string windowText = "";
-    public string processName = "";
-
-    public int positionX;
-    public int positionY;
-    public int sizeX;
-    public int sizeY;
-
-    public Window? windowParent;
-
-    public Window()
-    { }
-
-    public Window(nint windowHandle, string windowCaption, string windowClass, string processName, int positionX, int positionY, int sizeX, int sizeY)
-    {
-        this.windowHandle = windowHandle;
-        this.windowCaption = windowCaption;
-        this.windowClass = windowClass;
-        this.processName = processName;
-        this.positionX = positionX;
-        this.positionY = positionY;
-        this.sizeX = sizeX;
-        this.sizeY = sizeY;
-    }
-}
+/// <summary>
+/// One window as it was when a <see cref="Desktop"/> snapshot was taken. Plain data: reading it calls
+/// no Win32 API, so rule matching can be tested on hand-built windows.
+/// </summary>
+/// <param name="Handle">The window handle; it may be closed by the time it is used.</param>
+/// <param name="Caption">The window title, or empty.</param>
+/// <param name="Class">The window class name.</param>
+/// <param name="ProcessPath">Full path of the owning process's executable, or empty if it can't be read.</param>
+/// <param name="Bounds">Position and size in screen coordinates.</param>
+/// <param name="Parent">The parent or owner window, without its own parent; null for a window that has none.</param>
+/// <param name="Topmost">Whether the window stays above all non-topmost windows.</param>
+/// <param name="Borderless">Whether the window has none of the frame styles <see cref="Desktop.SetBorderless"/> removes.</param>
+public sealed record Window(nint Handle, string Caption, string Class, string ProcessPath, Rectangle Bounds, Window? Parent = null, bool Topmost = false, bool Borderless = false);

@@ -8,7 +8,9 @@
     "ok": "OK",
     "record": "Record",
     "save": "Apply",
-    "setPositions": "Set positions"
+    "setPositions": "Set positions",
+    "test": "Test",
+    "useCurrentPosition": "Use current position"
   },
   "checkboxes": {
     "alwaysOnTop": "Always on top",
@@ -18,6 +20,7 @@
     "checkParent": "Check parent window",
     "globalHotkey": "Global hotkey",
     "msTeamsSupport": "Enable Microsoft Teams support (New version only)",
+    "periodicPositioning": "Check positions periodically, every",
     "removeBorders": "Remove borders",
     "setPositions": "Set positions"
   },
@@ -26,16 +29,21 @@
     "name": "Name"
   },
   "dialogs": {
-    "handleDelete": {
-      "message": "Are you sure you want to delete handle?",
+    "noMatchingWindows": {
+      "message": "No open window matches this rule.",
+      "okText": "OK",
+      "title": "Rule test"
+    },
+    "ruleDelete": {
+      "message": "Are you sure you want to delete this rule?",
       "noText": "Cancel",
-      "title": "Handle deletion",
+      "title": "Rule deletion",
       "yesText": "Delete"
     },
-    "handleExists": {
-      "message": "Handle with given name already exists!",
+    "ruleExists": {
+      "message": "A rule with this name already exists!",
       "okText": "OK",
-      "title": "Handle exists"
+      "title": "Rule exists"
     },
     "settingsChanged": {
       "message": "The settings has been changed, do you want to save them?",
@@ -56,7 +64,6 @@
     "edit": "Edit",
     "endsWith": "Ends with",
     "equals": "Equals",
-    "handleName": "Handle name",
     "hotkeySettings": "Hotkey settings",
     "language": "Language",
     "modifyWindowParams": "Modify window parameters",
@@ -64,29 +71,30 @@
     "others": "Others",
     "parent": "Parent",
     "processName": "Process name",
+    "ruleName": "Rule name",
     "searchUsingAttributes": "Search using following attributes",
     "timerSettings": "Timers settings",
     "toggleCamera": "Toggle camera",
     "toggleMute": "Toggle mute",
     "toggleSound": "Toggle sound",
     "windowClass": "Window class",
-    "windowName": "Window name",
-    "windowPositionRecovery": "Window position recovery frequency"
+    "windowName": "Window name"
   },
   "menus": {
     "exit": "Exit",
     "settings": "Settings"
   },
   "others": {
-    "ms": "ms"
+    "ms": "ms",
+    "rule": "Rule"
   },
   "pages": {
-    "handleList": "Handle list",
-    "others": "Others"
+    "others": "Others",
+    "ruleList": "Rule list"
   },
   "views": {
-    "addHandle": "Add handle",
-    "editHandle": "Edit handle",
+    "addRule": "Add new rule",
+    "editRule": "Edit rule",
     "settings": "Settings"
   }
 }
