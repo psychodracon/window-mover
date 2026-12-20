@@ -42,28 +42,18 @@ public static partial class WinApiWrapper
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public class KBDLLHOOKSTRUCT
-    {
-        public uint vkCode;
-        public uint scanCode;
-        public KBDLLHOOKSTRUCTFlags flags;
-        public uint time;
-        public nint dwExtraInfo;
-    }
-
-    [Flags]
-    public enum KBDLLHOOKSTRUCTFlags : uint
-    {
-        LLKHF_EXTENDED = 0x01,
-        LLKHF_INJECTED = 0x10,
-        LLKHF_ALTDOWN = 0x20,
-        LLKHF_UP = 0x80,
-    }
-
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static unsafe partial bool EnumWindows(delegate* unmanaged<nint, nint, int> lpEnumFunc, nint lParam);
+
+    // lpfnWinEventProc(hWinEventHook, event, hwnd, idObject, idChild, idEventThread, dwmsEventTime).
+    [LibraryImport("user32.dll")]
+    public static unsafe partial nint SetWinEventHook(uint eventMin, uint eventMax, nint hmodWinEventProc,
+        delegate* unmanaged<nint, uint, nint, int, int, uint, uint, void> lpfnWinEventProc, uint idProcess, uint idThread, uint dwFlags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnhookWinEvent(nint hWinEventHook);
 
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
@@ -73,9 +63,6 @@ public static partial class WinApiWrapper
     public static partial bool SetForegroundWindow(nint hWnd);
 
     [LibraryImport("user32.dll")]
-    public static partial nint SetActiveWindow(nint hWnd);
-
-    [LibraryImport("user32.dll")]
     public static partial nint GetShellWindow();
 
     [LibraryImport("user32.dll")]
@@ -83,6 +70,10 @@ public static partial class WinApiWrapper
 
     [LibraryImport("user32.dll")]
     public static partial nint GetParent(nint hWnd);
+
+    // gaFlags: 1 = GA_PARENT, 2 = GA_ROOT, 3 = GA_ROOTOWNER.
+    [LibraryImport("user32.dll")]
+    public static partial nint GetAncestor(nint hWnd, uint gaFlags);
 
     [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     public static partial int GetWindowText(nint hWnd, [Out] char[] lpString, int nMaxCount);
@@ -143,18 +134,19 @@ public static partial class WinApiWrapper
     public static partial bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
     [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool UnhookWinEvent(nint hWinEventHook);
-
-    public delegate nint HookProc(int code, nint wParam, nint lParam);
-
-    // LibraryImport can't marshal delegate callbacks.
-    [DllImport("user32.dll", SetLastError = true)]
-    public static extern nint SetWindowsHookEx(int idHook, HookProc lpfn, nint hMod, uint dwThreadId);
-
-    [LibraryImport("user32.dll")]
-    public static partial nint CallNextHookEx(nint hhk, int nCode, nint wParam, nint lParam);
-
-    [LibraryImport("user32.dll")]
     public static partial short GetAsyncKeyState(int vKey);
+
+    [LibraryImport("user32.dll")]
+    public static partial int GetSystemMetrics(int nIndex);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    public static partial nint OpenProcess(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwProcessId);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool QueryFullProcessImageName(nint hProcess, uint dwFlags, [Out] char[] lpExeName, ref int lpdwSize);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseHandle(nint hObject);
 }

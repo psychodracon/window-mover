@@ -8,7 +8,9 @@
     "ok": "OK",
     "record": "Rejestruj",
     "save": "Zastosuj",
-    "setPositions": "Pozycjonuj"
+    "setPositions": "Pozycjonuj",
+    "test": "Testuj",
+    "useCurrentPosition": "Użyj bieżącej pozycji"
   },
   "checkboxes": {
     "alwaysOnTop": "Zawsze na wierzchu",
@@ -18,6 +20,7 @@
     "checkParent": "Sprawdzaj rodzica",
     "globalHotkey": "Skrót globalny",
     "msTeamsSupport": "Włacz wpsarcie dla Microsoft Teams (Tylko nowa wersja)",
+    "periodicPositioning": "Sprawdzaj pozycje okresowo, co",
     "removeBorders": "Usuń obramowanie",
     "setPositions": "Pozycjonuj"
   },
@@ -26,16 +29,21 @@
     "name": "Nazwa"
   },
   "dialogs": {
-    "handleDelete": {
-      "message": "Czy na pewno chcesz usunąć ten zaczep?",
+    "noMatchingWindows": {
+      "message": "Żadne otwarte okno nie pasuje do tej reguły.",
+      "okText": "OK",
+      "title": "Test reguły"
+    },
+    "ruleDelete": {
+      "message": "Czy na pewno chcesz usunąć tę regułę?",
       "noText": "Anuluj",
-      "title": "Usuwanie zaczepu",
+      "title": "Usuwanie reguły",
       "yesText": "Usuń"
     },
-    "handleExists": {
-      "message": "Zaczep o podanej nazwie już istenieje!",
+    "ruleExists": {
+      "message": "Reguła o podanej nazwie już istnieje!",
       "okText": "OK",
-      "title": "Zaczep istnieje"
+      "title": "Reguła istnieje"
     },
     "settingsChanged": {
       "message": "Ustawienia zostały zmienione, czy chcesz je zapisać?",
@@ -56,7 +64,6 @@
     "edit": "Edytuj",
     "endsWith": "Kończy się",
     "equals": "Zgadza się",
-    "handleName": "Nazwa zaczepu",
     "hotkeySettings": "Ustawienia skrótów klawiszowych",
     "language": "Język",
     "modifyWindowParams": "Modyfikuj parametry okna",
@@ -64,29 +71,30 @@
     "others": "Inne",
     "parent": "Rodzic",
     "processName": "Nazwa procesu",
+    "ruleName": "Nazwa reguły",
     "searchUsingAttributes": "Szukaj używając poniższych atrybutów",
     "timerSettings": "Ustawienia czasomierzy",
     "toggleCamera": "Przełącz kamere",
     "toggleMute": "Przełącz mikrofon",
     "toggleSound": "Przełącz dźwięk",
     "windowClass": "Klasa okna",
-    "windowName": "Nazwa okna",
-    "windowPositionRecovery": "Częstotliwość przywracania pozycji okien"
+    "windowName": "Nazwa okna"
   },
   "menus": {
     "exit": "Wyjdź",
     "settings": "Ustawienia"
   },
   "others": {
-    "ms": "ms"
+    "ms": "ms",
+    "rule": "Reguła"
   },
   "pages": {
-    "handleList": "Lista zaczepów",
-    "others": "Inne"
+    "others": "Inne",
+    "ruleList": "Lista reguł"
   },
   "views": {
-    "addHandle": "Dodaj zaczep",
-    "editHandle": "Edytuj zaczep",
+    "addRule": "Dodaj nową regułę",
+    "editRule": "Edytuj regułę",
     "settings": "Ustawienia"
   }
 }

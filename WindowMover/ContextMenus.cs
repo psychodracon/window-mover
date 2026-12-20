@@ -12,24 +12,22 @@ using WindowMover.TaskDialogs;
 
 class ContextMenus
 {
-    private WindowManager windowManager;
-    private WindowHandlerManager windowHandlerManager;
-    private TimerManager timerManager;
-    private HotkeyManager hotkeyManager;
+    private Desktop desktop;
+    private RuleList ruleList;
+    private PositioningScheduler scheduler;
+    private MeetingHotkeys meetingHotkeys;
 
     private JsonStringLocalizer localizer = JsonStringLocalizer.Instance;
 
     bool isAboutLoaded = false;
     Forms.SettingsForm? settingsForm;
 
-    bool isPositioningChecked = true;
-
-    public ContextMenus(WindowManager windowManager, WindowHandlerManager windowHandlerManager, TimerManager timerManager, HotkeyManager hotkeyManager)
+    public ContextMenus(Desktop desktop, RuleList ruleList, PositioningScheduler scheduler, MeetingHotkeys meetingHotkeys)
     {
-        this.windowManager = windowManager;
-        this.windowHandlerManager = windowHandlerManager;
-        this.timerManager = timerManager;
-        this.hotkeyManager = hotkeyManager;
+        this.desktop = desktop;
+        this.ruleList = ruleList;
+        this.scheduler = scheduler;
+        this.meetingHotkeys = meetingHotkeys;
 
         Task.Run(CheckForUpdates);
     }
@@ -107,20 +105,9 @@ class ContextMenus
         if (sender is not ToolStripMenuItem menuItem)
             return;
 
-        isPositioningChecked = menuItem.Checked;
-
-        if (isPositioningChecked)
-        {
-            timerManager.EnableSetWindowPositionTimer();
-        }
-        if (!isPositioningChecked)
-        {
-            timerManager.DisableSetWindowPositionTimer();
-
-        }
-
         Settings.Instance.Positioning = menuItem.Checked;
         Settings.Instance.Save();
+        scheduler.Configure(Settings.Instance);
     }
 
     void Settings_Click(object? sender, EventArgs e)
@@ -143,7 +130,7 @@ class ContextMenus
         SetMenuItemsEnabled(false);
         try
         {
-            using (settingsForm = new Forms.SettingsForm(windowManager, windowHandlerManager, hotkeyManager))
+            using (settingsForm = new Forms.SettingsForm(desktop, ruleList, scheduler, meetingHotkeys))
             {
                 settingsForm.ShowDialog();
             }
@@ -154,8 +141,11 @@ class ContextMenus
             SetMenuItemsEnabled(true);
         }
 
-        if (Settings.Instance.Positioning)
-            timerManager.RestartSetWindowPositionTimer();
+        // Saved or discarded by now: register whatever the settings hold.
+        meetingHotkeys.Register(Settings.Instance);
+
+        scheduler.Configure(Settings.Instance);
+        scheduler.ApplyChangedRules();
     }
 
     private void SetMenuItemsEnabled(bool enabled)
@@ -181,8 +171,6 @@ class ContextMenus
     void Exit_Click(object? sender, EventArgs e)
     {
         Settings.Instance.Save();
-
-        hotkeyManager.UnregisterHotKeys();
 
         Application.Exit();
     }

@@ -34,12 +34,14 @@ partial class WindowHandlerForm
         tbParentWindowClass = new System.Windows.Forms.TextBox();
         tbHandlerName = new System.Windows.Forms.TextBox();
         tbParentWindowTitle = new System.Windows.Forms.TextBox();
-        tbPositionX = new System.Windows.Forms.TextBox();
-        tbSizeX = new System.Windows.Forms.TextBox();
-        tbPositionY = new System.Windows.Forms.TextBox();
-        tbSizeY = new System.Windows.Forms.TextBox();
+        nudPositionX = new System.Windows.Forms.NumericUpDown();
+        nudWidth = new System.Windows.Forms.NumericUpDown();
+        nudPositionY = new System.Windows.Forms.NumericUpDown();
+        nudHeight = new System.Windows.Forms.NumericUpDown();
         chkSetPosition = new System.Windows.Forms.CheckBox();
         chkSetSize = new System.Windows.Forms.CheckBox();
+        btnUseCurrentPosition = new System.Windows.Forms.Button();
+        btnTest = new System.Windows.Forms.Button();
         btnOk = new System.Windows.Forms.Button();
         btnCancel = new System.Windows.Forms.Button();
         gbHandler = new System.Windows.Forms.GroupBox();
@@ -128,37 +130,45 @@ partial class WindowHandlerForm
         tbParentWindowTitle.Size = new System.Drawing.Size(308, 23);
         tbParentWindowTitle.TabIndex = 3;
         // 
-        // tbPositionX
+        // nudPositionX
         // 
-        tbPositionX.Location = new System.Drawing.Point(127, 22);
-        tbPositionX.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-        tbPositionX.Name = "tbPositionX";
-        tbPositionX.Size = new System.Drawing.Size(116, 23);
-        tbPositionX.TabIndex = 4;
+        nudPositionX.Location = new System.Drawing.Point(127, 22);
+        nudPositionX.Maximum = new decimal(new int[] { 32767, 0, 0, 0 });
+        nudPositionX.Minimum = new decimal(new int[] { 32768, 0, 0, int.MinValue });
+        nudPositionX.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+        nudPositionX.Name = "nudPositionX";
+        nudPositionX.Size = new System.Drawing.Size(116, 23);
+        nudPositionX.TabIndex = 4;
         // 
-        // tbSizeX
+        // nudWidth
         // 
-        tbSizeX.Location = new System.Drawing.Point(127, 52);
-        tbSizeX.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-        tbSizeX.Name = "tbSizeX";
-        tbSizeX.Size = new System.Drawing.Size(116, 23);
-        tbSizeX.TabIndex = 5;
+        nudWidth.Location = new System.Drawing.Point(127, 52);
+        nudWidth.Maximum = new decimal(new int[] { 32767, 0, 0, 0 });
+        nudWidth.Minimum = new decimal(new int[] { 0, 0, 0, 0 });
+        nudWidth.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+        nudWidth.Name = "nudWidth";
+        nudWidth.Size = new System.Drawing.Size(116, 23);
+        nudWidth.TabIndex = 5;
         // 
-        // tbPositionY
+        // nudPositionY
         // 
-        tbPositionY.Location = new System.Drawing.Point(270, 22);
-        tbPositionY.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-        tbPositionY.Name = "tbPositionY";
-        tbPositionY.Size = new System.Drawing.Size(116, 23);
-        tbPositionY.TabIndex = 6;
+        nudPositionY.Location = new System.Drawing.Point(270, 22);
+        nudPositionY.Maximum = new decimal(new int[] { 32767, 0, 0, 0 });
+        nudPositionY.Minimum = new decimal(new int[] { 32768, 0, 0, int.MinValue });
+        nudPositionY.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+        nudPositionY.Name = "nudPositionY";
+        nudPositionY.Size = new System.Drawing.Size(116, 23);
+        nudPositionY.TabIndex = 6;
         // 
-        // tbSizeY
+        // nudHeight
         // 
-        tbSizeY.Location = new System.Drawing.Point(270, 52);
-        tbSizeY.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-        tbSizeY.Name = "tbSizeY";
-        tbSizeY.Size = new System.Drawing.Size(116, 23);
-        tbSizeY.TabIndex = 7;
+        nudHeight.Location = new System.Drawing.Point(270, 52);
+        nudHeight.Maximum = new decimal(new int[] { 32767, 0, 0, 0 });
+        nudHeight.Minimum = new decimal(new int[] { 0, 0, 0, 0 });
+        nudHeight.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+        nudHeight.Name = "nudHeight";
+        nudHeight.Size = new System.Drawing.Size(116, 23);
+        nudHeight.TabIndex = 7;
         // 
         // chkSetPosition
         // 
@@ -206,6 +216,29 @@ partial class WindowHandlerForm
         btnCancel.Text = "Cancel";
         btnCancel.Click += btnCancel_Click;
         // 
+        // btnTest
+        // 
+        btnTest.Location = new System.Drawing.Point(584, 130);
+        btnTest.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+        btnTest.Name = "btnTest";
+        btnTest.Size = new System.Drawing.Size(88, 27);
+        btnTest.TabIndex = 16;
+        btnTest.Tag = "l10n:buttons.test";
+        btnTest.Text = "Test";
+        btnTest.Click += btnTest_Click;
+        // 
+        // btnUseCurrentPosition
+        // 
+        btnUseCurrentPosition.AutoSize = true;
+        btnUseCurrentPosition.Location = new System.Drawing.Point(10, 82);
+        btnUseCurrentPosition.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+        btnUseCurrentPosition.Name = "btnUseCurrentPosition";
+        btnUseCurrentPosition.Size = new System.Drawing.Size(150, 27);
+        btnUseCurrentPosition.TabIndex = 14;
+        btnUseCurrentPosition.Tag = "l10n:buttons.useCurrentPosition";
+        btnUseCurrentPosition.Text = "Use current position";
+        btnUseCurrentPosition.Click += btnUseCurrentPosition_Click;
+        // 
         // gbHandler
         // 
         gbHandler.AutoSize = true;
@@ -218,8 +251,8 @@ partial class WindowHandlerForm
         gbHandler.Size = new System.Drawing.Size(564, 67);
         gbHandler.TabIndex = 12;
         gbHandler.TabStop = false;
-        gbHandler.Tag = "l10n:labels.handleName";
-        gbHandler.Text = "Handle name";
+        gbHandler.Tag = "l10n:labels.ruleName";
+        gbHandler.Text = "Rule name";
         // 
         // gbAttributes
         // 
@@ -440,17 +473,18 @@ partial class WindowHandlerForm
         gbValues.Controls.Add(chkAlwaysOnTop);
         gbValues.Controls.Add(lblSizeSpacer);
         gbValues.Controls.Add(lblPositionSpacer);
-        gbValues.Controls.Add(tbPositionX);
-        gbValues.Controls.Add(tbSizeX);
-        gbValues.Controls.Add(tbPositionY);
-        gbValues.Controls.Add(tbSizeY);
+        gbValues.Controls.Add(nudPositionX);
+        gbValues.Controls.Add(nudWidth);
+        gbValues.Controls.Add(nudPositionY);
+        gbValues.Controls.Add(nudHeight);
         gbValues.Controls.Add(chkSetPosition);
         gbValues.Controls.Add(chkSetSize);
+        gbValues.Controls.Add(btnUseCurrentPosition);
         gbValues.Location = new System.Drawing.Point(14, 374);
         gbValues.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
         gbValues.Name = "gbValues";
         gbValues.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-        gbValues.Size = new System.Drawing.Size(564, 89);
+        gbValues.Size = new System.Drawing.Size(564, 119);
         gbValues.TabIndex = 14;
         gbValues.TabStop = false;
         gbValues.Tag = "l10n:labels.modifyWindowParams";
@@ -536,7 +570,7 @@ partial class WindowHandlerForm
         gbHotkeys.Controls.Add(tbToggleSoundHotkey);
         gbHotkeys.Controls.Add(btnRegisterToggleSound);
         gbHotkeys.Controls.Add(btnRegisterToggleMute);
-        gbHotkeys.Location = new System.Drawing.Point(14, 469);
+        gbHotkeys.Location = new System.Drawing.Point(14, 499);
         gbHotkeys.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
         gbHotkeys.Name = "gbHotkeys";
         gbHotkeys.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
@@ -648,8 +682,6 @@ partial class WindowHandlerForm
         btnRegisterToggleCamera.Tag = "l10n:buttons.record";
         btnRegisterToggleCamera.Text = "Register";
         btnRegisterToggleCamera.UseVisualStyleBackColor = true;
-        btnRegisterToggleCamera.Click += btnRegisterToggleCamera_Click;
-        btnRegisterToggleCamera.KeyDown += btnRegisterToggleCamera_KeyDown;
         // 
         // tbToggleSoundHotkey
         // 
@@ -671,8 +703,6 @@ partial class WindowHandlerForm
         btnRegisterToggleSound.Tag = "l10n:buttons.record";
         btnRegisterToggleSound.Text = "Register";
         btnRegisterToggleSound.UseVisualStyleBackColor = true;
-        btnRegisterToggleSound.Click += btnRegisterToggleSound_Click;
-        btnRegisterToggleSound.KeyDown += btnRegisterToggleSound_KeyDown;
         // 
         // btnRegisterToggleMute
         // 
@@ -684,8 +714,6 @@ partial class WindowHandlerForm
         btnRegisterToggleMute.Tag = "l10n:buttons.record";
         btnRegisterToggleMute.Text = "Register";
         btnRegisterToggleMute.UseVisualStyleBackColor = true;
-        btnRegisterToggleMute.Click += btnRegisterToggleMute_Click;
-        btnRegisterToggleMute.KeyDown += btnRegisterToggleMute_KeyDown;
         // 
         // tlpOthers
         // 
@@ -740,7 +768,7 @@ partial class WindowHandlerForm
         // 
         AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
         AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-        ClientSize = new System.Drawing.Size(685, 598);
+        ClientSize = new System.Drawing.Size(685, 628);
         Controls.Add(gbHotkeys);
         Controls.Add(pictureBox);
         Controls.Add(gbValues);
@@ -748,12 +776,13 @@ partial class WindowHandlerForm
         Controls.Add(gbHandler);
         Controls.Add(btnCancel);
         Controls.Add(btnOk);
+        Controls.Add(btnTest);
         Icon = (System.Drawing.Icon)resources.GetObject("$this.Icon");
         Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-        MinimumSize = new System.Drawing.Size(701, 615);
+        MinimumSize = new System.Drawing.Size(701, 645);
         Name = "WindowHandlerForm";
         StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-        Text = "Add new handle";
+        Text = "Add new rule";
         gbHandler.ResumeLayout(false);
         gbHandler.PerformLayout();
         gbAttributes.ResumeLayout(false);
@@ -775,14 +804,16 @@ partial class WindowHandlerForm
     private System.Windows.Forms.TextBox tbParentWindowClass;
     private System.Windows.Forms.TextBox tbHandlerName;
     private System.Windows.Forms.TextBox tbParentWindowTitle;
-    private System.Windows.Forms.TextBox tbPositionX;
-    private System.Windows.Forms.TextBox tbSizeX;
-    private System.Windows.Forms.TextBox tbPositionY;
-    private System.Windows.Forms.TextBox tbSizeY;
+    private System.Windows.Forms.NumericUpDown nudPositionX;
+    private System.Windows.Forms.NumericUpDown nudWidth;
+    private System.Windows.Forms.NumericUpDown nudPositionY;
+    private System.Windows.Forms.NumericUpDown nudHeight;
     private System.Windows.Forms.CheckBox chkSetPosition;
     private System.Windows.Forms.CheckBox chkSetSize;
     private System.Windows.Forms.Button btnOk;
     private System.Windows.Forms.Button btnCancel;
+    private System.Windows.Forms.Button btnUseCurrentPosition;
+    private System.Windows.Forms.Button btnTest;
     private System.Windows.Forms.GroupBox gbHandler;
     private System.Windows.Forms.GroupBox gbAttributes;
     private System.Windows.Forms.GroupBox gbParent;
