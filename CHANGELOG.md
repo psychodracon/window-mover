@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.0.3](https://github.com/psychodracon/window-mover/releases/tag/v1.0.3) - 2026-12-20
+
+[v1.0.2...v1.0.3](https://github.com/psychodracon/window-mover/compare/v1.0.2...v1.0.3)
+
+### Bug Fixes
+
+- Pick the top-level window so WebView and Electron apps can be matched ([12d7896](https://github.com/psychodracon/window-mover/commit/12d7896fa1d7dde6580b5f7e8d8e80ac27009561))
+- Apply rules again when a window shows again ([6a590d4](https://github.com/psychodracon/window-mover/commit/6a590d488bfd6cbfa8f03322b9bb469a115798a0))
+
+### Features
+
+- Apply rules when windows appear, and test and reorder rules ([ab54c38](https://github.com/psychodracon/window-mover/commit/ab54c38f67fb329663f113d96b871490ecc3b314))
+- Show where a dragged rule will land ([b67beca](https://github.com/psychodracon/window-mover/commit/b67beca50c8851f2c9e63e7defdcb7ece78c7046))
+
+### Refactor
+
+- Match rules in RuleMatcher and read windows through Desktop ([d0a358f](https://github.com/psychodracon/window-mover/commit/d0a358ff635fc3f215eed13bae324e6b424665f5))
+- Plan each positioning pass before applying it ([40ee9bb](https://github.com/psychodracon/window-mover/commit/40ee9bb287a62858d67a543a19d3a48021d9e30a))
+- Group rule fields and version the rule file ([696ddeb](https://github.com/psychodracon/window-mover/commit/696ddeb24d2683d9c7c9502e4032353ecc20543b))
+- Track settings changes in one setter ([74da07a](https://github.com/psychodracon/window-mover/commit/74da07a65b4fa98df99c1d5270c4250cda6968a3))
+- Move meeting hotkeys into one module ([00daa0c](https://github.com/psychodracon/window-mover/commit/00daa0cc585bed551c29b46bf7e5392ec216c00c))
+
 ## [1.0.2](https://github.com/psychodracon/window-mover/releases/tag/v1.0.2) - 2026-12-13
 
 [v1.0.1...v1.0.2](https://github.com/psychodracon/window-mover/compare/v1.0.1...v1.0.2)
